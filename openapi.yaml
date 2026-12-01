@@ -899,7 +899,13 @@ paths:
           $ref: '#/components/responses/404'
     put:
       summary: Edit an organization member role
-      description: Edit an organization member role
+      description: >-
+        Set the roles of a member of the organization with `role_ids`. The list replaces
+        every role the member had in the organization.
+        The organization owner cannot be given roles: ownership only changes through the
+        transfer of ownership endpoint.
+        The rules of the body (exactly one of `role_id` and `role_ids`, number of roles,
+        unknown roles) are described on `MemberRoleUpdateRequest`.
       operationId: editOrganizationMemberRole
       parameters:
         - $ref: '#/components/parameters/organizationId'
@@ -29979,10 +29985,22 @@ components:
               $ref: '#/components/schemas/InviteMemberRoleEnum'
             role_name:
               type: string
-              description: the role linked to the user
+              description: >-
+                the role linked to the user. It is the name of the first of `roles`,
+                kept for clients that know a single role per member
             role_id:
               type: string
               format: uuid
+              description: >-
+                the id of the role linked to the user. It is the id of the first of `roles`,
+                kept for clients that know a single role per member
+            roles:
+              type: array
+              description: >-
+                Every role of the member in the organization, the first one first.
+                The organization owner is listed with the owner role alone.
+              items:
+                $ref: '#/components/schemas/MemberRole'
     MemberResponseList:
       type: object
       properties:
@@ -29990,11 +30008,22 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Member'
+    MemberRole:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: the name of the role, a default role such as `Admin` or the name of a custom role
     MemberRoleUpdateRequest:
       type: object
       required:
         - user_id
-        - role_id
       properties:
         user_id:
           type: string
@@ -30002,6 +30031,23 @@ components:
         role_id:
           type: string
           format: uuid
+          deprecated: true
+          description: >-
+            Deprecated, use `role_ids`. Gives the member this single role, as `role_ids` does with one item.
+            Send exactly one of `role_id` and `role_ids`.
+        role_ids:
+          type: array
+          minItems: 1
+          maxItems: 10
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+          description: >-
+            The roles the member holds in the organization from now on. They replace every role the member had.
+            Send exactly one of `role_id` and `role_ids`: sending both or none is a 400.
+            Between 1 and 10 roles, each at most once, an unknown role is a 404.
+            The organization owner cannot be given roles: that is a 400.
     Organization:
       allOf:
         - $ref: '#/components/schemas/Base'
