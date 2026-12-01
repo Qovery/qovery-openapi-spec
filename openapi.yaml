@@ -8038,7 +8038,7 @@ paths:
 
         Without `dryRun`, the migration is refused with a 409 while any blocker applies. Otherwise it switches the routing mode, updates the services' `HOST_EXTERNAL` and `HOSTS_EXTERNAL` variables to the new hostnames, and queues a deploy of the whole environment.
         The deploy installs the environment router next to the service routers, then uninstalls the service routers once the new hostnames serve. Until then the old routing keeps serving.
-        Legacy Qovery hostnames stay served until the service is deleted. There is no reverse migration.
+        Legacy Qovery hostnames listed in `legacy_hostnames` stay served until the service is deleted. There is no reverse migration.
       operationId: migrateEnvironmentRoutingMode
       parameters:
         - $ref: '#/components/parameters/environmentId'
@@ -28126,7 +28126,9 @@ components:
           description: Current Qovery hostname of the service's default port. Kept served until the service is deleted.
         legacy_hostnames:
           type: array
-          description: Every current Qovery hostname of the service, kept served until the service is deleted. `legacy_hostname` first, then one `<portName>-<legacy_hostname>` per public HTTP or gRPC port.
+          description: |
+            Every current Qovery hostname of the service, kept served until the service is deleted. `legacy_hostname` first, then one `<portName>-<legacy_hostname>` per public HTTP or gRPC port.
+            Computed from the saved port configuration: a port renamed since the last deploy is listed under its new name, and the alias of its old name is not kept.
           items:
             type: string
         new_hostname:
@@ -28157,7 +28159,7 @@ components:
             type: string
     RoutingModeMigrationVariableChange:
       type: object
-      description: A host variable and its value before and after the migration.
+      description: A built-in host variable, with its value resolved on the legacy and on the new hostname. The migration updates the variable, or creates it when it does not exist.
       required:
         - name
         - old_value
@@ -28168,7 +28170,7 @@ components:
           description: Name of the variable.
         old_value:
           type: string
-          description: Value pointing to the legacy hostname.
+          description: Value built from the legacy hostname. Computed, so it does not prove the variable exists.
         new_value:
           type: string
           description: Value pointing to the new hostname.
