@@ -8068,10 +8068,18 @@ paths:
           description: |
             Without `dryRun` only. The environment cannot be migrated now: at least one blocker applies (the message lists them, read them with a dry run), or the environment cannot be deployed now.
             Nothing was changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RoutingModeMigrationProblemResponse'
         '500':
           description: |
             The deployment status could not be read or the host variables could not be updated: nothing was changed.
-            Or the migration is committed but its deploy could not be queued: the old routing keeps serving until a deploy of the environment finishes the migration.
+            Or the migration is committed but its deploy could not be queued, and `detail` says so: the old routing keeps serving. Deploy the environment to finish the migration; calling this endpoint again returns `ALREADY_MIGRATED`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RoutingModeMigrationProblemResponse'
   '/environment/{environmentId}/customDomain':
     get:
       summary: List environment custom domains
@@ -28016,7 +28024,7 @@ components:
         * `PUBLIC_REGEX_HTTP_PATH`: a public HTTP port uses a regex path. The environment router matches path prefixes only.
         * `SEVERAL_PUBLIC_PORTS_NOT_SUPPORTED_YET`: a service has more than one public port.
         * `EXPOSED_HELM_NOT_SUPPORTED_YET`: a Helm service has a public port.
-        * `PUBLIC_PORT_NOT_DEFAULT_NOT_SUPPORTED_YET`: the public port of a service is not its default port.
+        * `PUBLIC_PORT_NOT_DEFAULT_NOT_SUPPORTED_YET`: a service with a public HTTP or gRPC port has a private port marked as default. Make the public port the default one. A service with no default port is not blocked: the deploy marks its public port as default.
 
         The `NOT_SUPPORTED_YET` values are no longer returned once support widens. More values may be added: treat an unknown value as a blocker.
       enum:
@@ -28031,6 +28039,30 @@ components:
         - EXPOSED_HELM_NOT_SUPPORTED_YET
         - PUBLIC_PORT_NOT_DEFAULT_NOT_SUPPORTED_YET
       example: BETA_FEATURE_NOT_ENABLED
+    RoutingModeMigrationProblemResponse:
+      type: object
+      description: A problem detail (RFC 9457).
+      required:
+        - status
+        - title
+        - detail
+      properties:
+        type:
+          type: string
+          example: about:blank
+        title:
+          type: string
+          example: Conflict
+        status:
+          type: integer
+          example: 409
+        detail:
+          type: string
+          description: Why the request failed. On a 409 for blockers, lists them.
+          example: 'The environment cannot be migrated: ENVIRONMENT_STOPPED'
+        instance:
+          type: string
+          description: The request path.
     RoutingModeMigrationServiceType:
       type: string
       description: Type of a service that has its own router.
@@ -28120,7 +28152,7 @@ components:
           $ref: '#/components/schemas/RoutingModeMigrationServiceType'
         removed_variables:
           type: array
-          description: Names of the host variables removed, when present. The environment router creates them again if the service gets a public port later.
+          description: Names of the host variables the migration removes. Each is removed only if it exists, so a name listed here may not exist on the service. The environment router creates them again if the service gets a public port later.
           items:
             type: string
     RoutingModeMigrationVariableChange:
