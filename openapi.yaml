@@ -8050,7 +8050,7 @@ paths:
             default: false
           description: When `true`, change nothing and return what the migration would do, with its blockers.
       tags:
-        - Environment
+        - Environment Actions
       responses:
         '200':
           description: The migration plan. Without `dryRun`, the migration is committed and its deploy is queued.
@@ -28018,7 +28018,7 @@ components:
         * `EXPOSED_HELM_NOT_SUPPORTED_YET`: a Helm service has a public port.
         * `PUBLIC_PORT_NOT_DEFAULT_NOT_SUPPORTED_YET`: the public port of a service is not its default port.
 
-        The `NOT_SUPPORTED_YET` values are removed as support widens.
+        The `NOT_SUPPORTED_YET` values are no longer returned once support widens. More values may be added: treat an unknown value as a blocker.
       enum:
         - BETA_FEATURE_NOT_ENABLED
         - ALREADY_MIGRATED
