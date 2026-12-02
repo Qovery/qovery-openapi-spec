@@ -14387,7 +14387,7 @@ paths:
         '404':
           $ref: '#/components/responses/404'
         '409':
-          description: Operation is in progress
+          description: Service is already stopped or an operation is in progress
   '/service/{serviceId}/uninstall':
     post:
       summary: Uninstall service
