@@ -9348,6 +9348,9 @@ paths:
   '/application/{applicationId}/status':
     get:
       summary: Get application status
+      description: |
+        Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
+      deprecated: true
       operationId: getApplicationStatus
       parameters:
         - $ref: '#/components/parameters/applicationId'
@@ -9510,6 +9513,9 @@ paths:
       description: |
         - For an application with a Git repository source, send `git_commit_id` to deploy another commit; when not sent, the stored commit is deployed.
         - For an application with an image source, send `image_tag` to deploy another tag; when not sent, the stored tag is deployed.
+
+        Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
+      deprecated: true
       operationId: deployApplication
       parameters:
         - $ref: '#/components/parameters/applicationId'
@@ -9542,6 +9548,9 @@ paths:
       summary: Uninstall application
       description: |
         Delete the resources of an application but keep the Qovery config.
+
+        Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+      deprecated: true
       operationId: uninstallApplication
       parameters:
         - $ref: '#/components/parameters/applicationId'
@@ -9583,6 +9592,9 @@ paths:
   '/application/{applicationId}/stop':
     post:
       summary: Stop application
+      description: |
+        Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
+      deprecated: true
       operationId: stopApplication
       parameters:
         - $ref: '#/components/parameters/applicationId'
@@ -9606,6 +9618,9 @@ paths:
   '/application/{applicationId}/redeploy':
     post:
       summary: Redeploy application
+      description: |
+        Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
+      deprecated: true
       operationId: redeployApplication
       parameters:
         - $ref: '#/components/parameters/applicationId'
@@ -10564,6 +10579,9 @@ paths:
   '/container/{containerId}/status':
     get:
       summary: Get container status
+      description: |
+        Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
+      deprecated: true
       operationId: getContainerStatus
       parameters:
         - $ref: '#/components/parameters/containerId'
@@ -10733,6 +10751,9 @@ paths:
 
         Returns 400 when:
         - `image_tag` is sent for a container with a Git repository source, or `git_commit_id` for a container with an image source.
+
+        Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
+      deprecated: true
       operationId: deployContainer
       parameters:
         - $ref: '#/components/parameters/containerId'
@@ -10763,7 +10784,11 @@ paths:
   '/container/{containerId}/uninstall':
     post:
       summary: Uninstall container
-      description: Delete the resources of the container but keep Qovery configuration
+      description: |
+        Delete the resources of the container but keep Qovery configuration
+
+        Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+      deprecated: true
       operationId: uninstallContainer
       parameters:
         - $ref: '#/components/parameters/containerId'
@@ -10805,6 +10830,9 @@ paths:
   '/container/{containerId}/stop':
     post:
       summary: Stop container
+      description: |
+        Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
+      deprecated: true
       operationId: stopContainer
       parameters:
         - $ref: '#/components/parameters/containerId'
@@ -10828,6 +10856,9 @@ paths:
   '/container/{containerId}/redeploy':
     post:
       summary: Redeploy container
+      description: |
+        Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
+      deprecated: true
       operationId: redeployContainer
       parameters:
         - $ref: '#/components/parameters/containerId'
@@ -13219,7 +13250,11 @@ paths:
   '/job/{jobId}/deploy':
     post:
       summary: Deploy job
-      description: You must provide a git commit id or an image tag depending on the source location of your code (git vs image repository).
+      description: |
+        You must provide a git commit id or an image tag depending on the source location of your code (git vs image repository).
+
+        Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
+      deprecated: true
       operationId: deployJob
       parameters:
         - $ref: '#/components/parameters/jobId'
@@ -13258,7 +13293,11 @@ paths:
   '/job/{jobId}/uninstall':
     post:
       summary: Uninstall job
-      description: Delete the resources of the job but keep Qovery configuration
+      description: |
+        Delete the resources of the job but keep Qovery configuration
+
+        Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+      deprecated: true
       operationId: uninstallJob
       parameters:
         - $ref: '#/components/parameters/jobId'
@@ -13300,6 +13339,9 @@ paths:
   '/job/{jobId}/redeploy':
     post:
       summary: Redeploy job
+      description: |
+        Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
+      deprecated: true
       operationId: redeployJob
       parameters:
         - $ref: '#/components/parameters/jobId'
@@ -13360,6 +13402,9 @@ paths:
   '/job/{jobId}/stop':
     post:
       summary: Stop job
+      description: |
+        Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
+      deprecated: true
       operationId: stopJob
       parameters:
         - $ref: '#/components/parameters/jobId'
@@ -13383,6 +13428,9 @@ paths:
   '/job/{jobId}/status':
     get:
       summary: Get job status
+      description: |
+        Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
+      deprecated: true
       operationId: getJobStatus
       parameters:
         - $ref: '#/components/parameters/jobId'
