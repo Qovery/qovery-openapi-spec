@@ -14271,7 +14271,7 @@ paths:
     delete:
       summary: Delete service
       description: |
-        Deletes a service from its id alone. Only Builds are served for now. Requires MANAGER role on every environment type of the service's project. Deleting a Build also deletes its variables, its Git repository link and its build settings.
+        Deletes a service from its id alone. Only Builds are served for now. Requires MANAGER role on every environment type of the service's project. Deleting a Build also deletes its variables, its Git repository link and its build settings. A Build that an application, a container or a job still uses can't be deleted.
 
         Returns 400 when the service is of another kind: delete it with the route of its kind. The kind is checked after the caller's access: a service the caller can't access answers 403 or 404, whatever its kind.
       operationId: deleteService
@@ -14290,6 +14290,8 @@ paths:
           $ref: '#/components/responses/403'
         '404':
           $ref: '#/components/responses/404'
+        '409':
+          description: The Build is still used by an application, a container or a job; the error names them.
   '/service/{serviceId}/deploymentStage':
     get:
       summary: Get Service Deployment Stage
