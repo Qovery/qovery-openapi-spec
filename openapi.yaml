@@ -7390,7 +7390,7 @@ paths:
     get:
       summary: List project services
       description: |
-        Lists the services of a project that the generic service routes serve, with their `kind`. Only Builds are served for now.
+        Lists the services of a project that the generic service routes serve, with their `kind`. Only Builds are served for now. Requires VIEWER role on the project.
 
         Applications, containers, jobs and the other kinds are not listed here: list them per environment with `GET /environment/{environmentId}/services`, which never lists a Build.
       operationId: listProjectServices
@@ -7428,13 +7428,17 @@ paths:
       description: |
         Creates a service of the given `kind` in the project. Only `BUILD` is served for now. Applications, containers, jobs and the other kinds keep their own create routes, such as `POST /environment/{environmentId}/application`.
 
+        Requires MANAGER role on every environment type of the project, and ENV_CREATOR role on the cluster `cluster_id`.
+
         A Build belongs to the project and to no environment. Its home cluster `cluster_id` is set here and never changes: Qovery pushes the Build's images to that cluster's registry. Its build arguments are the variables with `variable_scope` `BUILD` and the Build's id as `variable_parent_id` (`POST /variable`).
 
         The repository, its token, the branch, the Dockerfile and the build settings go through the same checks, with the same errors, as a container created from a Git repository with `POST /environment/{environmentId}/container`. Nothing is created when a check fails.
 
         Returns 400 when:
         - `kind` is not `BUILD`;
-        - `cluster_id` is not a cluster of the project's organization. An unknown cluster and a cluster of another organization get the same answer.
+        - `cluster_id` is not a cluster of the project's organization. An unknown cluster and a cluster of another organization get the same answer, before any role or setting of the cluster is checked;
+        - `cluster_id` names a cluster with no build registry;
+        - `cluster_id` names a cluster whose engine runs client side or is self-managed: a Build's home cluster needs an engine that Qovery runs.
       operationId: createService
       parameters:
         - $ref: '#/components/parameters/projectId'
@@ -14206,9 +14210,9 @@ paths:
     get:
       summary: Get service
       description: |
-        Returns a service from its id alone, with its `kind`. Only Builds are served for now.
+        Returns a service from its id alone, with its `kind`. Only Builds are served for now. Requires VIEWER role on the service's project.
 
-        Returns 400 when the service is of another kind, such as an application, a container or a job: get it with the route of its kind.
+        Returns 400 when the service is of another kind, such as an application, a container or a job: get it with the route of its kind. The kind is checked after the caller's access: a service the caller can't access answers 403 or 404, whatever its kind.
       operationId: getService
       parameters:
         - $ref: '#/components/parameters/serviceId'
@@ -14232,11 +14236,11 @@ paths:
     put:
       summary: Edit service
       description: |
-        Edits a service from its id alone. Only Builds are served for now, and `kind` must be the service's kind.
+        Edits a service from its id alone. Only Builds are served for now, and `kind` must be the service's kind. Requires MANAGER role on every environment type of the service's project.
 
         On a Build, the body replaces the stored name and Git repository. The repository, its token, the branch, the Dockerfile and the build settings go through the same checks as on create. The home cluster `cluster_id` is read-only: the body has none, and a `cluster_id` sent anyway is ignored.
 
-        Returns 400 when the service is of another kind, or when `kind` is not the service's kind.
+        Returns 400 when the service is of another kind, or when `kind` is not the service's kind. The kind is checked after the caller's access: a service the caller can't access answers 403 or 404, whatever its kind.
       operationId: editService
       parameters:
         - $ref: '#/components/parameters/serviceId'
@@ -14267,9 +14271,9 @@ paths:
     delete:
       summary: Delete service
       description: |
-        Deletes a service from its id alone. Only Builds are served for now. Deleting a Build also deletes its variables, its Git repository link and its build settings.
+        Deletes a service from its id alone. Only Builds are served for now. Requires MANAGER role on every environment type of the service's project. Deleting a Build also deletes its variables, its Git repository link and its build settings.
 
-        Returns 400 when the service is of another kind: delete it with the route of its kind.
+        Returns 400 when the service is of another kind: delete it with the route of its kind. The kind is checked after the caller's access: a service the caller can't access answers 403 or 404, whatever its kind.
       operationId: deleteService
       parameters:
         - $ref: '#/components/parameters/serviceId'
@@ -22028,7 +22032,9 @@ components:
         - git_repository
       properties:
         kind:
-          $ref: '#/components/schemas/ServiceKindEnum'
+          description: Always `BUILD`.
+          allOf:
+            - $ref: '#/components/schemas/ServiceKindEnum'
         name:
           type: string
           description: Name of the Build, unique within the project.
@@ -22039,7 +22045,9 @@ components:
             The Build's home cluster: Qovery pushes the Build's images to this cluster's registry. It must be a cluster of the project's organization.
             Set at create only: it is read-only on edit.
         git_repository:
-          $ref: '#/components/schemas/ContainerGitRepositorySourceRequest'
+          description: The Git repository and the Dockerfile that the Build builds.
+          allOf:
+            - $ref: '#/components/schemas/ContainerGitRepositorySourceRequest'
         build_settings:
           description: |
             When sent, it replaces all values: omitted properties take their defaults, they are not merged. When not sent, the defaults of a new application are used.
@@ -22055,12 +22063,16 @@ components:
         - git_repository
       properties:
         kind:
-          $ref: '#/components/schemas/ServiceKindEnum'
+          description: Always `BUILD`.
+          allOf:
+            - $ref: '#/components/schemas/ServiceKindEnum'
         name:
           type: string
           description: Name of the Build, unique within the project.
         git_repository:
-          $ref: '#/components/schemas/ContainerGitRepositorySourceRequest'
+          description: The Git repository and the Dockerfile that the Build builds. It replaces the stored ones.
+          allOf:
+            - $ref: '#/components/schemas/ContainerGitRepositorySourceRequest'
         build_settings:
           description: |
             When sent, it replaces all stored values: omitted properties take their defaults, they are not merged. When not sent, the stored values are kept.
@@ -22083,19 +22095,28 @@ components:
             - build_settings
           properties:
             kind:
-              $ref: '#/components/schemas/ServiceKindEnum'
+              description: Always `BUILD`.
+              allOf:
+                - $ref: '#/components/schemas/ServiceKindEnum'
             name:
               type: string
+              description: Name of the Build, unique within the project.
             project:
-              $ref: '#/components/schemas/ReferenceObject'
+              description: The project the Build belongs to.
+              allOf:
+                - $ref: '#/components/schemas/ReferenceObject'
             cluster_id:
               type: string
               format: uuid
               description: The Build's home cluster, set at create and read-only since.
             git_repository:
-              $ref: '#/components/schemas/ContainerGitRepositorySourceResponse'
+              description: The Git repository and the Dockerfile that the Build builds.
+              allOf:
+                - $ref: '#/components/schemas/ContainerGitRepositorySourceResponse'
             build_settings:
-              $ref: '#/components/schemas/BuildSettings'
+              description: The Build's build settings.
+              allOf:
+                - $ref: '#/components/schemas/BuildSettings'
     CloneEnvironmentRequest:
       type: object
       required:
@@ -29031,6 +29052,8 @@ components:
         Where a variable is attached.
 
         `BUILD`: the variables of a Build, with the Build's id as `variable_parent_id`. They are build arguments only: they go to the Build's image build, are never inherited by another service, and are never listed with another scope. `GET /variable` with scope `BUILD` lists the Build's variables and those of its project, never those of an environment.
+
+        A Build variable is a plain value or a secret: a file (`mount_path`) or an external secret (`secret_manager_access_id`) returns 400. Creating, editing or deleting one requires DEPLOYER role on every environment type of the project.
 
         A build argument that a `RUN` instruction uses stays in the image history: anyone who can pull the image can read it, a secret value included. Read a secret with `RUN --mount=type=secret,id=<NAME>` instead, where `<NAME>` is the variable's key: the image does not keep it.
       enum:
