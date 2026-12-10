@@ -8437,9 +8437,10 @@ paths:
     post:
       summary: Create a container
       description: |
-        A container is created from an image or from a Git repository:
+        A container is created from an image, from a Git repository or from a Build:
         - image: send `registry_id`, `image_name` and `tag`, or `source.image`;
-        - Git repository: send `source.git_repository`, and optionally `build_settings`. The repository, its token, the Dockerfile and the build settings go through the same checks, with the same errors, as a switch to `git_repository` with `PUT /container/{containerId}`. Nothing is created when a check fails.
+        - Git repository: send `source.git_repository`, and optionally `build_settings`. The repository, its token, the Dockerfile and the build settings go through the same checks, with the same errors, as a switch to `git_repository` with `PUT /container/{containerId}`. Nothing is created when a check fails;
+        - Build: send `source.build`. See `BuildSource` for the rules.
 
         On a container created from a Git repository, `auto_deploy` and `auto_preview` are false when not sent. When true:
         - with `auto_deploy`, a push to the source branch deploys the container, so anyone who can push to that branch can deploy it;
@@ -8447,9 +8448,9 @@ paths:
 
         Returns 400 when:
         - `source` is sent together with `registry_id`, `image_name` or `tag`;
-        - `source` has both `image` and `git_repository`, or neither;
+        - `source` has two of `image`, `git_repository` and `build`, or none. An `image` beside `build` is ignored;
         - `source` is not sent and `registry_id`, `image_name` and `tag` are not all sent;
-        - `build_settings` is sent with an image source;
+        - `build_settings` is sent with an image or a `build` source;
         - `source.git_repository` is sent and the environment's cluster has no build registry.
 
         Returns 404 when the registry in `registry_id` or `source.image.registry_id` does not exist in the environment's organization.
@@ -10601,10 +10602,10 @@ paths:
 
         Returns 400 when:
         - `source` and `registry_id`, `image_name` or `tag` both ask for a change, unless both name the same image;
-        - `source` has both `image` and `git_repository`, or neither;
+        - `source` has two of `image`, `git_repository` and `build`, or none. An `image` beside `build` is ignored;
         - the container has an image source, only some of `registry_id`, `image_name` and `tag` are sent, and either `source` is not sent or one of them differs from the image the container runs: send all three, or none to keep the image;
-        - the container has a Git repository source, `source.image` is not sent, and `registry_id`, `image_name` or `tag` differ from the `registry.id`, `image_name` and `tag` that `GET /container/{containerId}` returns. A deployment that finishes between the GET and the PUT changes these values, so the PUT gets a 400: get the container again and retry;
-        - `build_settings` is sent while the container keeps, or switches to, an image source.
+        - the container has a Git repository or a `build` source, `source.image` is not sent, and `registry_id`, `image_name` or `tag` differ from the `registry.id`, `image_name` and `tag` that `GET /container/{containerId}` returns. A deployment that finishes between the GET and the PUT changes these values, so the PUT gets a 400: get the container again and retry;
+        - `build_settings` is sent while the container keeps, or switches to, an image or a `build` source.
       operationId: editContainer
       parameters:
         - $ref: '#/components/parameters/containerId'
@@ -24467,12 +24468,13 @@ components:
           description: |
             Image tag to deploy, for a container with an image source.
             Sending it for a container with a Git repository source returns 400. A `null` value counts as not sent.
+            For a container with a `build` source, it is a pinned tag and must be in the Build's history, else 400 (see `BuildSource`).
           nullable: true
         git_commit_id:
           type: string
           description: |
             Commit to deploy, for a container with a Git repository source. When not specified, the container's stored commit is deployed.
-            Sending it for a container with an image source returns 400. A `null` value counts as not sent.
+            Sending it for a container with an image or a `build` source returns 400. A `null` value counts as not sent.
           nullable: true
     ContainerRegistryKindEnum:
       type: string
@@ -26377,14 +26379,15 @@ components:
                 - When sent, it replaces all stored values: omitted properties take their defaults, they are not merged.
                 - On update, when not sent, the stored values are kept.
                 - On a create from, or a switch to, `git_repository` without it, the defaults of a new application are used.
-                - Sending it when the container is created with, keeps, or switches to, an image source returns 400.
+                - Sending it when the container is created with, keeps, or switches to, an image or a `build` source returns 400.
               allOf:
                 - $ref: '#/components/schemas/BuildSettings'
     ContainerResponse:
       description: |
         `registry`, `image_name` and `tag` always hold the image this container runs:
         - with an image source, the configured image;
-        - with a Git repository source, the image last deployed. Until the first successful deployment from Git, this is the image from before the switch to Git; a container created from Git has none yet, so it reports the cluster's build registry, the repository name and the tag `pending-first-build`. After it, this is the built image in the cluster's registry, with its build tag.
+        - with a Git repository source, the image last deployed. Until the first successful deployment from Git, this is the image from before the switch to Git; a container created from Git has none yet, so it reports the cluster's build registry, the repository name and the tag `pending-first-build`. After it, this is the built image in the cluster's registry, with its build tag;
+        - with a `build` source, the image last deployed from the Build (see `BuildSource`). `source.build.tag`, `latest` included, takes effect at the next deployment. Until the first one, this is the image from before the switch; a container created with a `build` source has none yet, so it reports the Build's image in its home cluster's registry and the tag `pending-first-build`.
 
         `source` says where the image comes from.
       allOf:
@@ -26541,9 +26544,10 @@ components:
           $ref: '#/components/schemas/ContainerRegistryProviderDetailsResponse'
     ContainerSourceRequest:
       description: |
-        Where the image of a container or an application comes from. Send exactly one of `image` or `git_repository`; both, or neither, returns 400. A `null` `image` or `git_repository` counts as not sent.
+        Where the image of a container or an application comes from. Send exactly one of `image`, `git_repository` or `build`; two, or none, returns 400, except that an `image` sent beside `build` is ignored, so a body built from the GET response is accepted. A `null` `image`, `git_repository` or `build` counts as not sent.
         - `image`: an image from a container registry. For a container, like the flat `registry_id`, `image_name` and `tag` fields.
         - `git_repository`: a Git repository with a Dockerfile. Qovery builds the image from the deployed commit. For a container, accepted on create (`POST /environment/{environmentId}/container`) and on update (`PUT /container/{containerId}`); building a container from Git needs Qovery engine v1.417.0 or later on the cluster: on an older engine, the deployment fails.
+        - `build`: the image that a Build of the service's project produces. Qovery builds nothing for the service itself. See `BuildSource` for the rules.
 
         Switching the source keeps the same service, of the same kind: its id, Kubernetes names, volumes and built-in variables. The switch does not deploy; the next deployment uses the new source.
 
@@ -26559,7 +26563,7 @@ components:
         - On update, `source` and the flat fields both asking for a change returns 400, unless both name the same image. This includes a `source.git_repository` change sent with changed flat fields. On create, sending `source` together with the flat fields still returns 400.
         - On update of a container with an image source, `source.image.registry_id` may be omitted: the stored registry is kept. Switching a container with a Git repository source back to an image, and create, require it.
         - When `source` is not sent, the stored source is kept. Flat fields never switch the source.
-        - On a container with a Git repository source, flat fields equal to the `registry.id`, `image_name` and `tag` that GET returns are accepted and change nothing; different values return 400 unless `source.image` asks for the same image. A deployment that finishes between the GET and the PUT changes these values: get the container again and retry. Send `source.image` to switch back to an image.
+        - On a container with a Git repository or a `build` source, flat fields equal to the `registry.id`, `image_name` and `tag` that GET returns are accepted and change nothing; different values return 400 unless `source.image` asks for the same image. A deployment that finishes between the GET and the PUT changes these values: get the container again and retry. Send `source.image` to switch back to an image.
         - `auto_deploy` and `auto_preview` are accepted with a `git_repository` source. When not sent, they are set to false on a create from, or a switch to, `git_repository`, and keep their stored values on an update that keeps `git_repository`. A switch from `git_repository` to an image without `auto_preview` sets it to false.
         - With `auto_deploy` true, a push to the source branch deploys the container: anyone who can push to that branch can deploy it. Deployment restrictions (`/service/{serviceId}/deploymentRestriction`) limit which changed paths trigger it.
         - With `auto_preview` true, a pull request starts a preview environment that builds the pull request's code, pull requests from forks included, and runs it with the environment's variables and secrets. Later pushes to the pull request redeploy the preview's copy of the container only when that copy has `auto_deploy` true, as for applications.
@@ -26570,7 +26574,7 @@ components:
         - `source.image.registry_id` must name a container registry of the application's organization. A registry of another organization returns 404, without its name.
         - Running an application from an image source needs Qovery engine v1.425.0 or later on the cluster. Create, switch and clone accept an image source whatever the engine version. On an older engine, the deployment fails and the application does not change in the cluster; other services in the same deployment may not be deployed either.
         - On update, when `source` is not sent, the stored source is kept, and `source` is ignored when it repeats the stored source. On an application with an image source, `source.image.registry_id` may be omitted: the stored registry is kept. Flat fields never switch the source. A body built from the GET response is accepted as is, with either source.
-        - When the application keeps an image source, or `source.image` is sent, the flat `git_repository`, `dockerfile_path`, `docker_target_build_stage` or `build_settings` returns 400 naming `source`, and `build_mode` is ignored. A `null` value counts as not sent.
+        - When the application keeps an image or a `build` source, or `source.image` or `source.build` is sent, the flat `git_repository`, `dockerfile_path`, `docker_target_build_stage` or `build_settings` returns 400 naming `source`, and `build_mode` is ignored. A `null` value counts as not sent.
         - On update, when the application keeps, or switches to, a Git repository source, the flat `git_repository`, `build_mode`, `dockerfile_path`, `docker_target_build_stage` and `build_settings` are accepted. `source` and the flat fields both asking for a change returns 400, unless both name the same repository and Dockerfile. On create, `build_settings` is accepted with `source.git_repository`, as for containers.
         - A switch never turns a trigger on by itself. When left out, `auto_preview` is set to false on any switch, and `auto_deploy` is set to false on a switch to `git_repository`. On a switch, a flag sent equal to its stored value counts as left out, so a body built from the GET response turns nothing on. A different value sent with the switch is applied: `auto_preview: true`, or `auto_deploy: true` on a switch to `git_repository`.
         - With an image source, `auto_deploy` is stored as false: nothing redeploys the application on a new tag. Sending `auto_deploy: true` with an image source returns 400 naming `auto_deploy`, on create and on update, before any registry or Git call. A value equal to the stored one counts as left out.
@@ -26609,13 +26613,22 @@ components:
           properties:
             git_repository:
               $ref: '#/components/schemas/ContainerGitRepositorySourceRequest'
+        - type: object
+          required:
+            - build
+          properties:
+            build:
+              description: The Build whose image the service runs, and the tag it follows.
+              allOf:
+                - $ref: '#/components/schemas/BuildSource'
     ContainerSourceResponse:
       description: |
         Where the image of a container or an application comes from:
         - `image`: an image from a container registry;
-        - `git_repository`: a Git repository with a Dockerfile, that Qovery builds.
+        - `git_repository`: a Git repository with a Dockerfile, that Qovery builds;
+        - `build`: the image that a Build produces. It comes with `image`, which holds the image last deployed from the Build, so a client that doesn't know `build` reads the service as running that image.
 
-        Only the key of the current source is returned. The other key is omitted, never sent as `null`.
+        Only the key of the current source is returned, plus `image` beside `build`. The other keys are omitted, never sent as `null`.
 
         Always returned by API servers that support sources for that kind of service; absent on older servers.
       oneOf:
@@ -26625,6 +26638,10 @@ components:
           properties:
             image:
               $ref: '#/components/schemas/ContainerSource'
+            build:
+              description: The Build and the tag the service follows, when its source is a Build. Absent otherwise.
+              allOf:
+                - $ref: '#/components/schemas/BuildSource'
         - type: object
           required:
             - git_repository
@@ -26688,6 +26705,31 @@ components:
               type: string
               description: The target build stage in the Dockerfile to build. If null, the last stage of the Dockerfile is built.
               nullable: true
+    BuildSource:
+      type: object
+      description: |
+        The image that a Build produces, as the source of an application, a container or a job. A Build is a service of kind `BUILD`: it belongs to a project, is in no environment, and pushes its images to the registry of its home cluster.
+        - The Build must be in the service's project, and the service's environment on the Build's home cluster, else 400. An unknown Build and a Build of another project get the same 400. This is checked on create, update and clone, and again at each deployment.
+        - Responses keep the image fields of the service filled, as for a Git repository source: `source.image`, and the flat `registry`, `image_name` and `tag` of a container, hold the image last deployed from the Build. `tag` takes effect at the next deployment. Until the first one, they hold the image from before the switch when there is one, else the Build's image in its home cluster's registry with the tag `pending-first-build`.
+        - A clone of the service, alone or with its environment, keeps `build` when it stays in the same project and on the same cluster. A clone to another project or cluster returns 400 naming the services that use a Build.
+        - A Build that a service uses can't be deleted: `DELETE /service/{serviceId}` on the Build returns 409 naming those services.
+        - A deployment never takes a Git commit: `git_commit_id` returns 400. An `image_tag` is a pinned tag, with the rules of `tag`.
+      required:
+        - build_id
+        - tag
+      properties:
+        build_id:
+          type: string
+          format: uuid
+          description: id of the Build, a service of kind `BUILD`.
+        tag:
+          type: string
+          description: |
+            `latest`, or a pinned tag.
+            - `latest` resolves to the Build's last image recorded by Qovery.
+            - A pinned tag must be in the Build's history, else 400.
+            - A service of a production environment accepts only a pinned tag: `latest` returns 400. This is checked when the source is set and again at each deployment, so the deployment of a service left on `latest` in an environment that became production, or was cloned into one, is refused.
+          example: latest
     Cost:
       type: object
       required:
@@ -27619,12 +27661,13 @@ components:
                 type: string
                 description: |
                   Commit ID to deploy. Can be empty only if the service has been already deployed (in this case the service version won't be changed).
-                  Ignored for an application with an image source. An empty value counts as not sent.
+                  Ignored for an application with an image source. Returns 400 for an application with a `build` source. An empty value counts as not sent.
               image_tag:
                 type: string
                 description: |
                   Image tag to deploy, for an application with an image source. When not sent, the stored tag is deployed.
                   Sending it for an application with a Git repository source returns 400. An empty value counts as not sent.
+                  For an application with a `build` source, it is a pinned tag and must be in the Build's history, else 400 (see `BuildSource`).
         databases:
           type: array
           items:
@@ -27649,11 +27692,13 @@ components:
                   For a container with a Git repository source:
                   - an absent or empty `image_tag`, or one equal to the `tag` that `GET /container/{containerId}` returns, deploys the container at `git_commit_id`, or at its stored commit when `git_commit_id` is absent or empty;
                   - a different `image_tag` returns 400.
+
+                  For a container with a `build` source, it is a pinned tag and must be in the Build's history, else 400 (see `BuildSource`).
               git_commit_id:
                 type: string
                 description: |
                   Commit to deploy, for a container with a Git repository source. When absent or empty, the container's stored commit is deployed. On a container with a Git repository source, a value that is not a 40-character SHA-1 commit id returns 400.
-                  Ignored for a container with an image source.
+                  Ignored for a container with an image source. A non-empty value returns 400 for a container with a `build` source.
         jobs:
           type: array
           items:
@@ -27665,10 +27710,10 @@ components:
                 description: id of the job to be updated.
               image_tag:
                 type: string
-                description: new tag for the job image. Use only if job is an image source. Can be empty only if the service has been already deployed (in this case the service version won't be changed)
+                description: new tag for the job image. Use only if job is an image or a `build` source; with `build`, it is a pinned tag and must be in the Build's history, else 400. Can be empty only if the service has been already deployed (in this case the service version won't be changed)
               git_commit_id:
                 type: string
-                description: Commit ID to deploy. Use only if job is a repository source. Can be empty only if the service has been already deployed (in this case the service version won't be changed)
+                description: Commit ID to deploy. Use only if job is a repository source; a non-empty value returns 400 for a job with a `build` source. Can be empty only if the service has been already deployed (in this case the service version won't be changed)
         helms:
           type: array
           items:
@@ -27703,12 +27748,13 @@ components:
           type: string
           description: |
             Commit ID to deploy, for an application with a Git repository source. When not sent, the stored commit is deployed.
-            Sending it for an application with an image source returns 400. An empty value counts as not sent.
+            Sending it for an application with an image source, or for a service with a `build` source, returns 400. An empty value counts as not sent.
         image_tag:
           type: string
           description: |
             Image tag to deploy, for an application with an image source. When not sent, the stored tag is deployed.
             Sending it for an application with a Git repository source returns 400. An empty value counts as not sent.
+            For a service with a `build` source, it is a pinned tag and must be in the Build's history, else 400 (see `BuildSource`).
     DeploymentHistory:
       allOf:
         - $ref: '#/components/schemas/Base'
@@ -29660,9 +29706,10 @@ components:
               description: |
                 Where the job image comes from:
                 - `image`: an image from a container registry;
-                - `docker`: an image that Qovery builds from a Git repository, with a Dockerfile read from the repository (`dockerfile_path`) or sent in the request (`dockerfile_raw`).
+                - `docker`: an image that Qovery builds from a Git repository, with a Dockerfile read from the repository (`dockerfile_path`) or sent in the request (`dockerfile_raw`);
+                - `build`: the image that a Build of the job's project produces. See `BuildSource` for the rules.
 
-                Send `image` or `docker`, not both: a body with both returns 400, on create and on update. A `null` key counts as not sent.
+                Send `image` or `docker`, not both: a body with both returns 400, on create and on update. A `null` key counts as not sent. `build` with `docker` returns 400; an `image` sent beside `build` is ignored, so a body built from the GET response is accepted.
 
                 On update (`PUT /job/{jobId}`), sending the other key switches the source in place. The job keeps its id, schedule, lifecycle events and variables. The switch does not deploy: a cron job keeps running its current image on schedule until the next deployment, which uses the new source.
                 - A switch from `docker` to `image` removes the job's Git repository link and its Dockerfile settings (`dockerfile_path`, `dockerfile_raw`, `docker_target_build_stage`). When `build_settings` is not sent, it resets the job's build settings to the cluster defaults. When `build_settings` is sent, they are saved, as on any edit of an image job.
@@ -29715,6 +29762,11 @@ components:
                         id: qogoqube2vtez
                       description: The target build stage in the Dockerfile to build
                       nullable: true
+                build:
+                  description: The Build whose image the job runs, and the tag it follows.
+                  nullable: true
+                  allOf:
+                    - $ref: '#/components/schemas/BuildSource'
             cpu_architecture:
               description: CPU architecture to run this service on. If null, the cluster default architecture is used.
               nullable: true
@@ -33967,12 +34019,18 @@ components:
               nullable: true
             source:
               nullable: false
+              description: |
+                Where the job image comes from: `image`, `docker`, or `build` beside `image`. With a `build` source, `image` holds the image last deployed from the Build (see `BuildSource`), so a client that doesn't know `build` reads the job as running that image.
               oneOf:
                 - required:
                     - image
                   properties:
                     image:
                       $ref: '#/components/schemas/ContainerSource'
+                    build:
+                      description: The Build and the tag the service follows, when its source is a Build. Absent otherwise.
+                      allOf:
+                        - $ref: '#/components/schemas/BuildSource'
                   type: object
                 - required:
                     - docker
