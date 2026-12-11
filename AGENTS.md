@@ -34,7 +34,7 @@ scripts actually cover:
 |---|---|
 | Go | Yes |
 | TypeScript axios, REST and websocket | Yes (`npm run build`) |
-| Rust REST | Built, but `rust.sh` ends with `cargo fmt` and doesn't stop on errors, so a failed `cargo build` still passes. Read the step's log. |
+| Rust REST | Yes (`rust.sh` stops on a failing patch or `cargo build`) |
 | Go websocket | No: `go-ws.sh` builds the REST output folder instead |
 | Rust websocket | No: `rust-ws.sh` is empty |
 

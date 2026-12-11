@@ -1,4 +1,5 @@
 #!/bin/sh
+set -eu
 
 cd out/qovery-client-rust || exit
 

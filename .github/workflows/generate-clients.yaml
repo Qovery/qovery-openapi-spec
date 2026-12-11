@@ -24,6 +24,7 @@ jobs:
       PUBLISH_CLIENTS: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
     strategy:
+      fail-fast: false
       matrix:
         include:
           - language: go
@@ -66,7 +67,7 @@ jobs:
         if: contains(matrix.language, 'rust')
         uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.88"
+          toolchain: "1.98.1"
           components: rustfmt
 
       - name: Build OpenApi file
