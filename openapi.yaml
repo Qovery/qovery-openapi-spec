@@ -3698,6 +3698,11 @@ paths:
             minimum: 1
             maximum: 100
             default: 20
+        - in: query
+          name: environmentName
+          description: Only list the domains of the environments with this name, in every project. The name is trimmed and matched exactly, ignoring case. A blank value does not filter.
+          schema:
+            type: string
       tags:
         - Organization Custom Domain
       responses:
@@ -3758,6 +3763,11 @@ paths:
             minimum: 1
             maximum: 100
             default: 20
+        - in: query
+          name: environmentName
+          description: Only list the domains of the environments with this name, in every project. The name is trimmed and matched exactly, ignoring case. A blank value does not filter.
+          schema:
+            type: string
       tags:
         - Organization Custom Domain
       responses:
