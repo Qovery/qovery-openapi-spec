@@ -28665,8 +28665,9 @@ components:
             When true, Qovery applies an ingress NetworkPolicy to the environment's namespace that blocks new connections from other environments. Its own services and Qovery's gateway and metrics still reach it.
             When absent, the current value is kept.
             A change takes effect at the next deploy or restart.
-            Turning it on (`true` while the environment isn't isolated) answers 400 while the cluster's engine doesn't apply isolation yet, and on an environment discovered by ArgoCD.
-            Sending `true` again on an isolated environment is accepted, so a client can send its full state on every edit.
+            Turning it on (`true` while the environment isn't isolated) answers 400 while the cluster's engine doesn't apply isolation yet.
+            On an environment discovered by ArgoCD, any `true` answers 400.
+            Elsewhere, sending `true` again on an isolated environment is accepted, so a client can send its full state on every edit.
         isolation_open_ports:
           type: array
           maxItems: 10
