@@ -17815,7 +17815,8 @@ paths:
         previewing them) to roll them out. No request body: it deploys whatever is
         currently saved on the blueprint.
 
-        On a stack it redeploys every stage, in order.
+        On a stack it redeploys every stage, in order. On a member of a stack, it
+        returns 400, naming the stack.
       parameters:
         - $ref: '#/components/parameters/blueprintId'
       responses:
@@ -17923,7 +17924,8 @@ paths:
       description: |
         Deletes a blueprint and the services it created.
         - A `ServiceBlueprint`: deletes its Helm or Terraform service, as the service's own delete does. The blueprint goes once the engine has deleted the service, or at once when it has no service (a failed dispatch).
-        - A stack: one deletion over its members, in reverse stage order. The bucket goes only once the distribution is gone. A failed step stops the deletion and keeps every member not yet deleted: `latest_deployment` then shows `phase` `DELETING`, `status` `FAILED` and `failed_member`, and calling this again retries.
+        - A stack: one deletion over its members, in reverse stage order. Each stage is deleted only once every later stage is gone. A failed step stops the deletion and keeps every member not yet deleted: `latest_deployment` then shows `phase` `DELETING`, `status` `FAILED` and `failed_member`, and calling this again retries.
+        - A stack whose members are being created or whose stages are being deployed returns 409: call this again once that deployment ends.
         - Allowed even when stacks are not enabled for the organization. On the blueprint of a stack member it returns 400, naming the stack.
         - Needs the same permission as deleting the services the blueprint created.
 
@@ -17941,6 +17943,8 @@ paths:
           $ref: '#/components/responses/403'
         '404':
           $ref: '#/components/responses/404'
+        '409':
+          description: The stack's members are being created or its stages deployed
 components:
   parameters:
     dbType:
@@ -19914,10 +19918,13 @@ components:
             Status of the dispatch. Only the states a blueprint dispatch can reach,
             which is a subset of the deployment statuses used elsewhere in the API.
 
-            For a stack, the same values with the same meaning: `RUNNING` once every
-            stage is deployed (with `deploy=false`, once every member exists),
-            `FAILED` with `failed_member` when a member fails to be created,
-            deployed or deleted.
+            For a stack, only three of these values are sent: `DEPLOYING` while any
+            phase runs (`CREATING_MEMBERS`, `DEPLOYING_STAGES` or `DELETING`);
+            `RUNNING` once every stage is deployed (with `deploy=false`, once every
+            member exists); `FAILED` when a phase fails, with `phase` and
+            `failed_member` saying where. A stack never shows another value. A
+            finished deletion leaves no stack: GET /blueprint/{blueprintId} returns
+            404.
           enum:
             - WAITING_RUNNING
             - DEPLOYING
@@ -19938,7 +19945,10 @@ components:
         error_message:
           type: string
           nullable: true
-          description: The engine's failure message. Null unless the dispatch failed.
+          description: >-
+            The engine's failure message. Null unless the dispatch failed. For a
+            stack, the engine's message, or Qovery's own when the failure isn't the
+            engine's.
         phase:
           type: string
           enum:
@@ -20018,8 +20028,8 @@ components:
           nullable: true
           description: >-
             The member's own blueprint. Null for a `PUBLISHER`. A member can't be
-            updated, upgraded or deleted alone: those calls on its blueprint return
-            400, naming the stack.
+            deployed, updated, upgraded or deleted alone: those calls on its
+            blueprint return 400, naming the stack.
         tag:
           type: string
           nullable: true
