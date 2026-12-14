@@ -24197,7 +24197,8 @@ components:
           description: |
             AWS EKS only. Log level of the VPC CNI network policy agent, applied only when
             `aws.eks.vpc_cni.enable_policy_event_logs` is `"true"`. At `info` the agent logs
-            denied connections; `debug` also logs accepted ones.
+            denied connections; `debug` also logs accepted ones. While event logs are on, changing
+            the level restarts the `aws-node` pods on every node at the next cluster update.
         aws.eks.ec2.ami:
           type: string
           default: AmazonLinux2023
