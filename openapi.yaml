@@ -24316,7 +24316,8 @@ components:
           description: |
             Whether environments created on this cluster start with `isolated: true`.
             Read only when an environment is created: changing it never changes existing environments. Clones and preview environments copy their source instead, and environments discovered by ArgoCD start with `false`.
-            Saving `true` answers 400 on cluster kinds that don't support isolation (supported: managed AWS EKS, Azure AKS, GCP GKE and Scaleway Kapsule) and while the cluster's engine doesn't apply isolation yet.
+            Saving `true` answers 400 on cluster kinds that don't support isolation (supported: managed AWS EKS, Azure AKS, GCP GKE and Scaleway Kapsule).
+            Turning it on (from `false` to `true`) also answers 400 while the cluster's engine doesn't apply isolation yet; saving `true` again is accepted.
             Not used on catalog-managed clusters.
         network.isolation.disable_all_policies:
           type: boolean
@@ -28664,7 +28665,8 @@ components:
             When true, Qovery applies an ingress NetworkPolicy to the environment's namespace that blocks new connections from other environments. Its own services and Qovery's gateway and metrics still reach it.
             When absent, the current value is kept.
             A change takes effect at the next deploy or restart.
-            `true` answers 400 in the same cases as at creation: while the cluster's engine doesn't apply isolation yet, and on an environment discovered by ArgoCD.
+            Turning it on (`true` while the environment isn't isolated) answers 400 while the cluster's engine doesn't apply isolation yet, and on an environment discovered by ArgoCD.
+            Sending `true` again on an isolated environment is accepted, so a client can send its full state on every edit.
         isolation_open_ports:
           type: array
           maxItems: 10
@@ -29038,7 +29040,7 @@ components:
             When true, Qovery applies an ingress NetworkPolicy to the environment's namespace that blocks new connections from other environments. Its own services and Qovery's gateway and metrics still reach it.
             When absent, the value comes from the cluster's advanced setting `network.isolation.new_environments_isolated`, read once at creation.
             Takes effect at the first deployment.
-            `true` answers 400 while the cluster's engine doesn't apply isolation yet, and on an environment discovered by ArgoCD.
+            `true` answers 400 while the cluster's engine doesn't apply isolation yet.
             On a cluster kind that doesn't support isolation, `true` is stored and `getEnvironmentNetworkIsolationStatus` returns the reason `CLUSTER_NOT_SUPPORTED`.
     EnvironmentStats:
       allOf:
