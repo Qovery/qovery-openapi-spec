@@ -24331,9 +24331,13 @@ components:
           maxItems: 50
           default: []
           description: |
-            Namespaces whose pods may open connections to isolated environments, for example the namespace of a monitoring agent. DNS-1123 labels, at most 50.
-            Answers 400 on Qovery's own namespaces ("Qovery's own components are already allowed") and on names in the form of a Qovery environment namespace.
+            Namespaces whose pods may open connections to isolated environments, for example the namespace of a monitoring agent.
             Not used on catalog-managed clusters.
+            Saving the list answers 400 when it has:
+            * more than 50 entries, or the same name twice;
+            * a name that isn't a DNS-1123 label: at most 63 lowercase letters, digits and `-`, starting and ending with a letter or a digit;
+            * a system namespace, since Qovery's own components are already allowed: `qovery`, `kube-system`, `kube-public`, `kube-node-lease`, `prometheus`, `logging`, `cert-manager`, `nginx-ingress`, and the other namespaces Qovery installs its components in;
+            * a name in the form of a Qovery environment namespace: starting with `z`, 8 hexadecimal characters and `-`, with or without an `env-` prefix.
           items:
             type: string
         network.isolation.allowed_cidrs:
@@ -24341,10 +24345,16 @@ components:
           maxItems: 50
           default: []
           description: |
-            IP ranges allowed to open connections to isolated environments, in CIDR notation, at most 50.
-            Answers 400 on a range that overlaps, in either direction, the cluster's VPC or a pod or service range Qovery knows.
-            On a cluster in your own VPC, Qovery may not know every range. On EKS, pods take VPC addresses: don't list a range that holds the cluster's nodes or pods.
+            IP ranges allowed to open connections to isolated environments, IPv4 or IPv6 in CIDR notation.
             Not used on catalog-managed clusters.
+            Saving the list answers 400 when it has:
+            * more than 50 entries, or the same range twice;
+            * a range that isn't in CIDR notation, or isn't in canonical form: no host bits set (`10.0.0.0/8`, not `10.1.2.3/8`), no leading zeros, and IPv6 in its shortest lowercase form;
+            * a `/0` range, which holds every address;
+            * an IPv6 range that overlaps the IPv4-mapped range `::ffff:0:0/96`: list IPv4 ranges in IPv4 notation;
+            * on EKS, a range that overlaps the cluster's VPC range, in either direction: the cluster's nodes and pods take their addresses there.
+
+            On other providers, and on a cluster in your own VPC, Qovery doesn't know every range the cluster uses: don't list a range that holds the cluster's nodes, pods or services. On AWS, the engine checks the VPC overlap again, and an isolated deploy fails on an entry it refuses.
           items:
             type: string
     Commit:
