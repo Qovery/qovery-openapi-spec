@@ -28675,9 +28675,9 @@ components:
             When true, Qovery applies an ingress NetworkPolicy to the environment's namespace that blocks new connections from other environments. Its own services and Qovery's gateway and metrics still reach it.
             When absent, the current value is kept.
             A change takes effect at the next deploy or restart.
-            Turning it on (`true` while the environment isn't isolated) answers 400 while the cluster's engine doesn't apply isolation yet.
-            On an environment discovered by ArgoCD, any `true` answers 400.
-            Elsewhere, sending `true` again on an isolated environment is accepted, so a client can send its full state on every edit.
+            Turning it on (`true` while the environment isn't isolated) answers 400 while the cluster's engine doesn't apply isolation yet, and on an environment discovered by ArgoCD.
+            Sending `true` again on an isolated environment is accepted, so a client can send its full state on every edit.
+            On an environment discovered by ArgoCD, the status never says `APPLIED`: see the reason `ARGOCD_DISCOVERED`.
         isolation_open_ports:
           type: array
           maxItems: 10
@@ -29161,6 +29161,7 @@ components:
         * `ISOLATION_OFF` (`NOT_APPLIED`): `isolated` is false and nothing is left to remove.
         * `KILL_SWITCH_ON` (`NOT_APPLIED`, or `PENDING_REDEPLOY` until the policies are removed): the cluster's `network.isolation.disable_all_policies` is on.
         * `CLUSTER_NOT_SUPPORTED` (`NOT_APPLIED`): the cluster kind doesn't support isolation, such as a self-managed or an EKS Anywhere cluster.
+        * `ARGOCD_DISCOVERED` (`NOT_APPLIED`): the environment has apps discovered by ArgoCD. Their workloads can run outside the environment's namespace, where isolation doesn't reach, so the status never says `APPLIED` there.
         * `NEVER_DEPLOYED` (`PENDING_REDEPLOY`): no deploy or restart since the environment was created.
         * `SETTINGS_CHANGED` (`PENDING_REDEPLOY`): the flag, the open ports or the cluster's isolation settings changed since the last deploy or restart.
         * `LAST_DEPLOYMENT_FAILED` (`PENDING_REDEPLOY`): the last deploy or restart failed.
@@ -29171,6 +29172,7 @@ components:
         - ISOLATION_OFF
         - KILL_SWITCH_ON
         - CLUSTER_NOT_SUPPORTED
+        - ARGOCD_DISCOVERED
         - NEVER_DEPLOYED
         - SETTINGS_CHANGED
         - LAST_DEPLOYMENT_FAILED
