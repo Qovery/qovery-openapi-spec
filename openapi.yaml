@@ -19913,7 +19913,9 @@ components:
 
             For a stack: the execution running now, a member's dispatch while
             `phase` is `CREATING_MEMBERS`, then the stages' deployment. Once the
-            stack deployment ends, the last one that ran.
+            stack deployment ends, the last one that ran. On a redeploy with no
+            member left to create, it holds the deployment request id until the
+            first engine execution starts.
           example: exec-abc-123
         status:
           type: string
@@ -19987,7 +19989,9 @@ components:
         build:
           description: |
             The Build whose image the stage publishes, and the tag it follows.
-            - `BuildSource`'s rules apply as for an application: the Build is in the environment's project, the environment is on the Build's home cluster, and `latest` returns 400 in a production environment. The caller needs read access to the Build: an unknown Build, a Build of another project and a Build the caller can't read get the same 400.
+            - `BuildSource`'s rules apply as for an application: the Build is in the environment's project and the environment is on the Build's home cluster. The caller needs read access to the Build: an unknown Build, a Build of another project and a Build the caller can't read get the same 400.
+            - `tag` must be `latest`: the stage publishes the image its Build produces in the same deployment. A pinned tag returns 400, naming the stage and the tag.
+            - A stack can't be created in a production environment, which refuses `latest`: that returns 400. An environment that holds a stack can't be made a production environment either.
             - A Build that uses the service catalog's Git token returns 400.
             - The stage publishes one folder of the Build's image into the stack's bucket. The folder is a stack input in `variables`: an absolute path in the image, never `/`, with no `..`.
             - The Build gets nothing from the stack: no stack output and no cloud credentials.
