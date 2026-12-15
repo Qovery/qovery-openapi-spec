@@ -17926,6 +17926,7 @@ paths:
         - A `ServiceBlueprint`: deletes its Helm or Terraform service, as the service's own delete does. The blueprint goes once the engine has deleted the service, or at once when it has no service (a failed dispatch).
         - A stack: one deletion over its members, in reverse stage order. Each stage is deleted only once every later stage is gone. A failed step stops the deletion and keeps every member not yet deleted: `latest_deployment` then shows `phase` `DELETING`, `status` `FAILED` and `failed_member`, and calling this again retries.
         - A stack whose members are being created or whose stages are being deployed returns 409: call this again once that deployment ends.
+        - A `ServiceBlueprint` whose service is still being created returns 409: call this again once that dispatch ends. A creation older than 45 minutes no longer blocks the delete.
         - Allowed even when stacks are not enabled for the organization. On the blueprint of a stack member it returns 400, naming the stack.
         - Needs the same permission as deleting the services the blueprint created.
 
@@ -17944,7 +17945,9 @@ paths:
         '404':
           $ref: '#/components/responses/404'
         '409':
-          description: The stack's members are being created or its stages deployed
+          description: >-
+            The service of a `ServiceBlueprint` is still being created, or a
+            stack's members are being created or its stages deployed
 components:
   parameters:
     dbType:
