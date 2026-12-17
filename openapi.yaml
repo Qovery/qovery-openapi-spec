@@ -24285,6 +24285,19 @@ components:
           nullable: true
           minimum: 1
           description: Sets the default timeout (in seconds) applied to each retry attempt when the service does not override it.
+        envoy.gateway_api.http_max_request_headers_count:
+          type: integer
+          nullable: true
+          minimum: 100
+          maximum: 500
+          description: |
+            Maximum number of request headers the cluster's public gateway accepts (Envoy `max_headers_count`).
+            When null or absent, Envoy's default of 100 applies.
+            A request with more headers gets a 431 response on HTTP/1.1 and a stream reset on HTTP/2.
+            Applies on the next cluster deploy, not on an environment deploy. Setting or unsetting it drains the open connections on the cluster's public gateway.
+            Only on managed AWS, GCP, Scaleway and Azure clusters with `k8s.deploy_api_gateway` set to true.
+            Not available on catalog-managed clusters: the key is not returned and is not kept if sent.
+            The total request header size limit (60 KiB) still applies.
         envoy.enable_post_quantum_key_exchange:
           type: boolean
           default: false
