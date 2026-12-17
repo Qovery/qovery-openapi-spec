@@ -24222,6 +24222,31 @@ components:
             Specify the [IMDS](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-metadata.html) version you want to use:
               * `required`: IMDS V2 only
               * `optional`: IMDS V1 + V2
+        aws.eks.vpc_cni.enable_policy_event_logs:
+          type: string
+          enum:
+            - "false"
+            - "true"
+          default: "false"
+          description: |
+            AWS EKS only, Kubernetes 1.34 or later. Turns on the VPC CNI network policy agent's
+            event logs, written on each node to `/var/log/aws-routed-eni/network-policy-agent.log`
+            (not sent to CloudWatch). Send the value as a string (`"true"`, not `true`).
+            Applied on the next cluster update, which restarts the `aws-node` pods on every node.
+            `deny-only` is not available yet.
+        aws.eks.vpc_cni.network_policy_log_level:
+          type: string
+          enum:
+            - info
+            - debug
+            - warn
+            - error
+          default: info
+          description: |
+            AWS EKS only. Log level of the VPC CNI network policy agent, applied only when
+            `aws.eks.vpc_cni.enable_policy_event_logs` is `"true"`. At `info` the agent logs
+            denied connections; `debug` also logs accepted ones. While event logs are on, changing
+            the level restarts the `aws-node` pods on every node at the next cluster update.
         aws.eks.ec2.ami:
           type: string
           default: AmazonLinux2023
