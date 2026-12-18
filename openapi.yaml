@@ -603,7 +603,9 @@ paths:
           schema:
             type: string
           required: false
-          description: Name of the token creator to filter results by.
+          description: >-
+            Case-insensitive substring match on `creator_name`: only the tokens whose creator name
+            contains this value are returned.
       tags:
         - Organization Api Token
       responses:
@@ -31291,6 +31293,33 @@ components:
               description: >-
                 Time when token usage was last recorded. Updated periodically, so recent usage may
                 not appear immediately. Null when no usage has been recorded.
+            creator_kind:
+              type: string
+              nullable: true
+              description: >-
+                Who created the token, recorded at creation from how the caller was authenticated.
+                `MEMBER`: a member of the organization, with their own login. `QOVERY`: Qovery
+                staff. `API_TOKEN`: a request made with an organization API token. `POLICY_TOKEN`:
+                a request made with a policy API token. `UNKNOWN`: not recorded (tokens created
+                before this was recorded). More values may be added: treat an unknown value as
+                `UNKNOWN`. Older API versions don't send it; treat a null or missing value as
+                `UNKNOWN`.
+            creator_member_id:
+              type: string
+              nullable: true
+              description: >-
+                The creator's id, as in `Member.id` of "List organization members". Set only when
+                `creator_kind` is `MEMBER` and the caller may manage members and roles
+                (`MANAGE_MEMBER_AND_ROLE`); null otherwise, always null for `QOVERY`. It identifies
+                the login used at creation and may match no current member.
+            creator_name:
+              type: string
+              nullable: true
+              description: >-
+                The name the creator's login carried at creation, not verified: use `creator_kind`
+                and `creator_member_id` to attribute a token. For `API_TOKEN` and `POLICY_TOKEN`,
+                the creating token as Qovery recorded it. `Unknown` when none was recorded; it may
+                be set when `creator_kind` is `UNKNOWN`.
     OrganizationApiTokenCreate:
       allOf:
         - $ref: '#/components/schemas/Base'
@@ -31308,6 +31337,33 @@ components:
             role_id:
               type: string
               format: uuid
+            creator_kind:
+              type: string
+              nullable: true
+              description: >-
+                Who created the token, recorded at creation from how the caller was authenticated.
+                `MEMBER`: a member of the organization, with their own login. `QOVERY`: Qovery
+                staff. `API_TOKEN`: a request made with an organization API token. `POLICY_TOKEN`:
+                a request made with a policy API token. `UNKNOWN`: not recorded (tokens created
+                before this was recorded). More values may be added: treat an unknown value as
+                `UNKNOWN`. Older API versions don't send it; treat a null or missing value as
+                `UNKNOWN`.
+            creator_member_id:
+              type: string
+              nullable: true
+              description: >-
+                The creator's id, as in `Member.id` of "List organization members". Set only when
+                `creator_kind` is `MEMBER` and the caller may manage members and roles
+                (`MANAGE_MEMBER_AND_ROLE`); null otherwise, always null for `QOVERY`. It identifies
+                the login used at creation and may match no current member.
+            creator_name:
+              type: string
+              nullable: true
+              description: >-
+                The name the creator's login carried at creation, not verified: use `creator_kind`
+                and `creator_member_id` to attribute a token. For `API_TOKEN` and `POLICY_TOKEN`,
+                the creating token as Qovery recorded it. `Unknown` when none was recorded; it may
+                be set when `creator_kind` is `UNKNOWN`.
     OrganizationApiTokenCreateRequest:
       type: object
       required:
