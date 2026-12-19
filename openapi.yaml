@@ -519,14 +519,18 @@ paths:
         grants full admin access. A token can never act as the Owner role.
 
 
+        With `allowed_cidrs`, the token also works only from those client IP ranges: a request from
+        any other address is refused with 403 `IP_NOT_ALLOWED` before the policy is evaluated.
+
+
         Who can create one depends on the role requested: an organization owner or admin can create
         a token for any role except Owner; a DevOps member only for the DevOps, Viewer or Billing role
         or a custom role. Other callers are refused with 403.
 
 
-        A token cannot be edited: its policy, role and expiry are fixed at creation. To change them,
-        create a new token and delete the old one. Deleting a custom role also deletes the policy api
-        tokens that use it.
+        A token cannot be edited: its policy, role, expiry and IP ranges are fixed at creation. To
+        change them, create a new token and delete the old one. Deleting a custom role also deletes
+        the policy api tokens that use it.
 
 
         The generated token value is returned only in this response and cannot be retrieved
@@ -549,13 +553,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/OrganizationPolicyApiTokenCreate'
         '400':
-          $ref: '#/components/responses/400'
+          $ref: '#/components/responses/ApiTokenCreateBadRequest'
         '401':
           $ref: '#/components/responses/401'
         '403':
           description: >-
             Access forbidden: the caller cannot create a token for the requested role, or the
-            requested role is Owner
+            requested role is Owner. A request made with a token from outside its `allowed_cidrs`
+            gets a JSON body with `error` set to `IP_NOT_ALLOWED`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenErrorResponse'
         '404':
           description: The organization or the requested role does not exist
         '409':
@@ -640,7 +649,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/OrganizationApiTokenCreate'
         '400':
-          $ref: '#/components/responses/400'
+          $ref: '#/components/responses/ApiTokenCreateBadRequest'
         '401':
           $ref: '#/components/responses/401'
         '403':
@@ -31201,6 +31210,8 @@ components:
               description: >-
                 Time when token usage was last recorded. Updated periodically, so recent usage may
                 not appear immediately. Null when no usage has been recorded.
+            allowed_cidrs:
+              $ref: '#/components/schemas/ApiTokenAllowedCidrs'
     OrganizationPolicyApiTokenCreate:
       allOf:
         - $ref: '#/components/schemas/Base'
@@ -31231,6 +31242,8 @@ components:
               type: string
               format: date-time
               nullable: true
+            allowed_cidrs:
+              $ref: '#/components/schemas/ApiTokenAllowedCidrs'
     OrganizationPolicyApiTokenCreateRequest:
       type: object
       required:
@@ -31263,6 +31276,8 @@ components:
           type: string
           format: date-time
           nullable: true
+        allowed_cidrs:
+          $ref: '#/components/schemas/ApiTokenAllowedCidrsRequest'
     OrganizationPolicyApiTokenResponseList:
       type: object
       properties:
@@ -31291,6 +31306,8 @@ components:
               description: >-
                 Time when token usage was last recorded. Updated periodically, so recent usage may
                 not appear immediately. Null when no usage has been recorded.
+            allowed_cidrs:
+              $ref: '#/components/schemas/ApiTokenAllowedCidrs'
     OrganizationApiTokenCreate:
       allOf:
         - $ref: '#/components/schemas/Base'
@@ -31308,6 +31325,8 @@ components:
             role_id:
               type: string
               format: uuid
+            allowed_cidrs:
+              $ref: '#/components/schemas/ApiTokenAllowedCidrs'
     OrganizationApiTokenCreateRequest:
       type: object
       required:
@@ -31325,6 +31344,8 @@ components:
           format: uuid
           nullable: true
           description: the roleId provided by the "List organization custom roles" endpoint.
+        allowed_cidrs:
+          $ref: '#/components/schemas/ApiTokenAllowedCidrsRequest'
     OrganizationApiTokenResponseList:
       type: object
       properties:
@@ -31338,6 +31359,142 @@ components:
       description: deprecated
       enum:
         - ADMIN
+    ApiTokenAllowedCidrsRequest:
+      type: array
+      maxItems: 50
+      description: >-
+        The client IP ranges the token works from, one IPv4 or IPv6 address or CIDR per entry. A
+        request with the token from any other address is refused with 403 and the error code
+        `IP_NOT_ALLOWED`. Empty or absent: the token works from any address. Qovery's API is
+        reached over IPv4 only today, so an IPv6 range matches no request yet.
+
+
+        Set at creation only: no route changes them. To change them, create a new token and delete
+        the old one.
+
+
+        The server keeps each entry as sent, with two exceptions: a bare address becomes a /32 or
+        /128, and an IPv6 range is written in its canonical form (RFC 5952). It never masks a
+        range: one with host bits set, such as `203.0.113.7/24`, is refused, and so is an entry
+        that repeats an earlier one. It also refuses a `/0`; private, loopback, link-local, shared
+        (CGNAT), unique local (ULA) and multicast ranges; and any range that holds one of Qovery's
+        own egress addresses (`GET /api/ips`). A refused entry makes the request fail with 400,
+        which lists every refused entry, and nothing is created.
+
+
+        When the request itself is made with a token that has ranges, every range must sit inside
+        that token's ranges, and the new token gets that token's ranges when the request gives none.
+
+
+        Once organizations can set an IP allowlist of their own, a request with the token must come
+        from an address both allow.
+      items:
+        type: string
+      example:
+        - 203.0.113.0/24
+        - 198.51.100.7
+    ApiTokenAllowedCidrs:
+      type: array
+      readOnly: true
+      description: >-
+        The client IP ranges the token works from, as sent at creation except that a bare address
+        is returned as a /32 or /128 and an IPv6 range in its canonical form (RFC 5952). Fixed at
+        creation. Empty when the token works from any address; treat an absent field the same way.
+      items:
+        type: string
+      example:
+        - 203.0.113.0/24
+        - 198.51.100.7/32
+    ApiTokenAllowedCidrErrorResponse:
+      type: object
+      description: One refused entry of `allowed_cidrs`, to show next to the entry it blames.
+      required:
+        - index
+        - value
+        - reason
+      properties:
+        index:
+          type: integer
+          description: Position of the entry in the request's `allowed_cidrs`, from 0.
+          example: 1
+        value:
+          type: string
+          description: The entry as sent.
+          example: 198.51.100.0/33
+        reason:
+          type: string
+          description: >-
+            Why the entry is refused:
+
+            - `INVALID_FORMAT`: not an IPv4 or IPv6 address or CIDR, a range with host bits set
+            (such as `203.0.113.7/24`), or an entry that repeats an earlier one.
+
+            - `ALL_ADDRESSES`: a `/0`, which would leave the token unrestricted.
+
+            - `NON_PUBLIC_RANGE`: a private, loopback, link-local, shared (CGNAT), unique local
+            (ULA) or multicast range.
+
+            - `QOVERY_EGRESS_RANGE`: the range holds one of Qovery's own egress addresses
+            (`GET /api/ips`).
+
+            - `OUTSIDE_CREATOR_RANGES`: the request is made with a token that has ranges, and the
+            entry is not inside them.
+
+
+            New reasons can appear: do not reject an unknown value.
+          example: INVALID_FORMAT
+    ApiTokenCreateProblemResponse:
+      type: object
+      description: >-
+        A problem detail (RFC 9457). `errors` lists every refused entry of `allowed_cidrs`; it is
+        absent when the request is refused for another reason, such as more than 50 entries.
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+          example: Bad Request
+        status:
+          type: integer
+          example: 400
+        detail:
+          type: string
+          description: Why the request is refused, safe to show to the user.
+        instance:
+          type: string
+          description: The path of the request.
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiTokenAllowedCidrErrorResponse'
+    ForbiddenErrorResponse:
+      type: object
+      description: >-
+        The body of a 403 refused because of where the request comes from, with `error` set to
+        `IP_NOT_ALLOWED`. It never lists the token's ranges. Any authenticated route can return
+        it, including a route whose 403 does not list this body. Other 403s can send another body,
+        or none, so no property is guaranteed.
+      properties:
+        error:
+          type: string
+          description: >-
+            Machine-readable reason. `IP_NOT_ALLOWED`: the request is made with an API or policy
+            token from an address outside the token's `allowed_cidrs`. New codes can appear: do not
+            reject an unknown value.
+          example: IP_NOT_ALLOWED
+        message:
+          type: string
+          description: Plain text to show to the user.
+        client_ip:
+          type: string
+          nullable: true
+          description: >-
+            The client address Qovery saw for this request. Null when Qovery could not tell it: a
+            token with ranges is then refused.
+          example: 198.51.100.7
+        request_id:
+          type: string
+          description: Id of the request, to give Qovery support.
     OrganizationAvailableRole:
       type: object
       required:
@@ -31976,7 +32133,18 @@ components:
       title: ''
     OrganizationEventType:
       type: string
-      description: Type of the organization event
+      description: >-
+        Type of the organization event.
+
+        - `IP_ALLOWLIST_REFUSED`: requests refused because their API or policy token was used from
+        an address outside its `allowed_cidrs`.
+
+        - `IP_ALLOWLIST_WOULD_REFUSE`: requests from outside the token's `allowed_cidrs` that
+        Qovery let through, while it runs the check in report-only mode.
+
+
+        Both are recorded at most once an hour for the same token, client address and type, with
+        the number of requests.
       enum:
         - CREATE
         - UPDATE
@@ -32041,6 +32209,8 @@ components:
         - SKILL_LOAD
         - SKILL_PRESET_REJECTED
         - SKILL_VIEW
+        - IP_ALLOWLIST_REFUSED
+        - IP_ALLOWLIST_WOULD_REFUSE
       example: CREATE
     SecretOverride:
       type: object
@@ -39291,11 +39461,26 @@ components:
     '401':
       description: Access token is missing or invalid
     '403':
-      description: Access forbidden
+      description: >-
+        Access forbidden. The body is optional. A request made with an API or policy token from an
+        address outside the token's `allowed_cidrs` gets a JSON body with `error` set to
+        `IP_NOT_ALLOWED`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ForbiddenErrorResponse'
     '404':
       description: Resource not found
     204-deletion:
       description: The resource was deleted successfully
+    ApiTokenCreateBadRequest:
+      description: >-
+        Bad request, and nothing is created. When entries of `allowed_cidrs` are refused, `errors`
+        lists each one.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiTokenCreateProblemResponse'
     CustomDomainConflict:
       description: Bad request. When the custom domain conflicts with other domains, `errors` lists every conflict.
       content:
