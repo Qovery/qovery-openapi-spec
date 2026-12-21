@@ -7952,8 +7952,8 @@ paths:
     put:
       summary: Edit the environment's allowed traffic sources
       description: |
-        Replaces the whole list; an empty `sources` clears it. Saving never deploys anything: the change applies at the environment's next deploy or restart, and until then each entry that can apply shows `PENDING_REDEPLOY`. On some clusters (EKS), connections already open when an entry is removed stay up until they close.
-        * Needs MANAGER on the environment, for its environment type. Each source the request adds needs VIEWER on that source. An entry already on the list can be kept without that right.
+        Replaces the whole list; an empty `sources` clears it. Saving never deploys anything: the change applies at the environment's next deploy or restart, and until then each entry's `state` and the response's `isolation` show what waits for it. On some clusters (EKS), connections already open when an entry is removed stay up until they close.
+        * Needs MANAGER on the environment, for its environment type. Only the `(kind, id)` pairs the request adds, those not on the list now, are checked for VIEWER on their source, and only they can answer 400 `SOURCE_NOT_FOUND`. A kept entry is not checked: one the caller can't view, read with `visible` false, can be sent back as is and stays.
         * Adding an entry answers 400 `NOT_AVAILABLE_YET` while the environment's cluster runs an engine that doesn't apply allowed traffic sources yet. Keeping or removing entries is always accepted.
         * An environment source must be on the same cluster as this environment. Only an entry the request adds is checked: an entry kept from before, for example one a clone copied from another cluster, stays and shows as `NOT_APPLIED` with reason `NOT_ON_CLUSTER`.
         * A project source means the project's environments on this environment's cluster, preview environments excluded, as they stand when this environment deploys or restarts. An environment created in, cloned into or moved into that project later gets in after this environment's next deploy or restart. This environment's own project is accepted: it means every other environment of the project on the cluster.
@@ -7985,9 +7985,9 @@ paths:
           description: >-
             Access forbidden: the caller is not MANAGER of the environment for its type. A request
             made with a token from outside the token's `allowed_cidrs` gets a JSON body with `error`
-            set to `IP_NOT_ALLOWED`. It never means anything about the sources: a source the caller can't
-            view, and an entry added before the cluster's engine applies allowed traffic sources,
-            get a 400 (`SOURCE_NOT_FOUND`, `NOT_AVAILABLE_YET`).
+            set to `IP_NOT_ALLOWED`. It never means anything about the sources: an added source the
+            caller can't view, and an entry added before the cluster's engine applies allowed traffic
+            sources, get a 400 (`SOURCE_NOT_FOUND`, `NOT_AVAILABLE_YET`).
           content:
             application/json:
               schema:
@@ -28892,7 +28892,7 @@ components:
       type: string
       description: |
         Why an allowed traffic sources request, or one of its entries, is refused.
-        * `SOURCE_NOT_FOUND`: no such environment or project, or it is in another organization, or the caller can't view it. These three get the same code on purpose, so the answer never tells whether an id exists.
+        * `SOURCE_NOT_FOUND`: for an entry the request adds, no such environment or project, or it is in another organization, or the caller can't view it. Kept entries never get it. These three get the same code on purpose, so the answer never tells whether an id exists.
         * `DIFFERENT_CLUSTER`: an environment source the request adds is on another cluster.
         * `SELF_REFERENCE`: an `ENVIRONMENT` entry names this environment, which can already reach itself.
         * `TOO_MANY_SOURCES`: more than 50 entries in `sources`, counted as sent, before duplicates are removed.
@@ -28961,7 +28961,7 @@ components:
           description: The environment's or the project's name. Null when the caller can't view the source.
         visible:
           type: boolean
-          description: Whether the caller can view the source. When false, only `kind`, `id`, `state` and `reason` are set.
+          description: Whether the caller can view the source. When false, `name`, `project_id`, `project_name`, `cluster_id`, `cluster_name` and `environment_count_on_cluster` are still sent, as `null`; `kind`, `id`, `state` and `reason` keep their meaning.
         project_id:
           type: string
           format: uuid
@@ -29005,8 +29005,8 @@ components:
     AllowedTrafficSourceRemovedResponse:
       type: object
       description: >-
-        A source that the last deploy or restart sent and that the list, as it resolves now, no
-        longer holds. `name` is null and `visible` false when the source was deleted, since a
+        A source that the last successful deploy or restart sent and that the list, as it resolves
+        now, no longer holds. `name` is null and `visible` false when the source was deleted, since a
         deleted source leaves the list with it.
       required:
         - kind
@@ -29026,7 +29026,7 @@ components:
           description: The environment's or the project's name. Null when the caller can't view the source.
         visible:
           type: boolean
-          description: Whether the caller can view the source. When false, `name` is null.
+          description: Whether the caller can view the source. When false, `name` is still sent, as `null`.
     EnvironmentAllowedTrafficSourcesResponse:
       type: object
       description: An environment's allowed traffic sources, resolved for display, with the environment's network isolation status.
@@ -29049,8 +29049,12 @@ components:
             - $ref: '#/components/schemas/EnvironmentNetworkIsolationStatusResponse'
           description: >-
             This environment's network isolation status, as `getEnvironmentNetworkIsolationStatus`
-            returns it. The list is used only while the environment is isolated. A list change
-            makes it `PENDING_REDEPLOY` with `SETTINGS_CHANGED` until the next deploy or restart.
+            returns it. The list is used only while the environment is isolated. When an edit changes
+            the sources the list resolves to and isolation is on, the status becomes
+            `PENDING_REDEPLOY` with `SETTINGS_CHANGED` until the next deploy or restart, when the
+            status precedence allows it: `ISOLATION_OFF`, `KILL_SWITCH_ON`, `CLUSTER_NOT_SUPPORTED`
+            and `ARGOCD_DISCOVERED` still win. An edit that resolves to the same sources, such as
+            adding a project with no eligible environment on the cluster, changes nothing.
         sources:
           type: array
           description: This environment's own entries. Order is not significant.
@@ -29059,10 +29063,10 @@ components:
         removed_since_last_deploy:
           type: array
           description: >-
-            Sources that the last deploy or restart carrying this environment's rules, or the last
-            successful one, sent and that the list, as it resolves now, no longer holds. Their
-            connections stay allowed until the next deploy or restart. Empty while the
-            environment's status is `NOT_APPLIED`.
+            Sources that the last successful deploy or restart sent and that the list, as it
+            resolves now, no longer holds, so a failed deploy or restart never hides a source that
+            can still connect. Their connections stay allowed until the next successful deploy or
+            restart. Empty while the environment's status is `NOT_APPLIED`.
           items:
             $ref: '#/components/schemas/AllowedTrafficSourceRemovedResponse'
     AllowedTrafficSourceEnvironmentCandidateResponse:
