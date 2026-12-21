@@ -29005,9 +29005,10 @@ components:
     AllowedTrafficSourceRemovedResponse:
       type: object
       description: >-
-        A source that the last successful deploy or restart sent and that the list, as it resolves
-        now, no longer holds. `name` is null and `visible` false when the source was deleted, since a
-        deleted source leaves the list with it.
+        A source that the list, as it resolves now, no longer holds, and that the latest deploy or
+        restart that carried this environment's rules or the latest successful one sent. `name` is
+        null and `visible` false when the source was deleted, since a deleted source leaves the list
+        with it.
       required:
         - kind
         - id
@@ -29064,10 +29065,13 @@ components:
         removed_since_last_deploy:
           type: array
           description: >-
-            Sources that the last successful deploy or restart sent and that the list, as it
-            resolves now, no longer holds, so a failed deploy or restart never hides a source that
-            can still connect. Their connections stay allowed until the next successful deploy or
-            restart. Empty while the environment's status is `NOT_APPLIED`.
+            Sources that the list, as it resolves now, no longer holds, and that the latest deploy
+            or restart that carried this environment's rules or the latest successful one sent. A
+            failed deploy or restart can apply its rules before it fails, so a source either of them
+            sent may still connect: it is listed until the next successful deploy or restart without
+            it. Listed whenever an isolation policy may still be in place, `ARGOCD_DISCOVERED`
+            included. Empty while the status is `NOT_APPLIED` with `ISOLATION_OFF`,
+            `KILL_SWITCH_ON` or `CLUSTER_NOT_SUPPORTED`, where no policy is left.
           items:
             $ref: '#/components/schemas/AllowedTrafficSourceRemovedResponse'
     AllowedTrafficSourceEnvironmentCandidateResponse:
