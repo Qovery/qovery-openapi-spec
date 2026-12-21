@@ -17636,7 +17636,13 @@ paths:
       operationId: createBlueprint
       tags:
         - Blueprint Main Calls
-      description: Instantiates a blueprint from the service catalog into the given environment. Pass `deploy=true` to trigger an immediate deployment after creation.
+      description: >-
+        Instantiates a blueprint from the service catalog into the given environment. Pass `deploy=true` to trigger an immediate deployment after creation.
+
+        The tag can name a stack: see `kind` in `BlueprintCreateRequest`. For a
+        stack, the dispatch creates its members, and `deploy=true` then deploys its
+        stages in one deployment. With `deploy=false` the stack deployment ends once
+        the members exist.
       parameters:
         - $ref: '#/components/parameters/environmentId'
         - name: deploy
@@ -17696,6 +17702,11 @@ paths:
         executor after the transaction commits. This one always answers 202 and hands
         back `deployment_id` and `execution_id`, which GET /blueprint/{blueprintId}
         resolves.
+
+        The tag can name a stack: see `kind` in `BlueprintCreateRequest`. For a
+        stack, the dispatch creates its members, and `deploy=true` then deploys its
+        stages in one deployment. With `deploy=false` the stack deployment ends once
+        the members exist.
       parameters:
         - $ref: '#/components/parameters/environmentId'
         - name: deploy
@@ -17849,6 +17860,8 @@ paths:
         Dry-runs a blueprint update without persisting any changes. Returns a
         preview ID and the resolved service type. Both `variables` and
         `spec_overrides` follow RFC 7396 patch semantics.
+
+        On a stack, or on a member of a stack, it returns 400.
       parameters:
         - $ref: '#/components/parameters/blueprintId'
       requestBody:
@@ -17892,6 +17905,9 @@ paths:
         after saving changes with PATCH /blueprint/{blueprintId} (and, optionally,
         previewing them) to roll them out. No request body: it deploys whatever is
         currently saved on the blueprint.
+
+        On a stack it redeploys every stage, in order. On a member of a stack, it
+        returns 400, naming the stack.
       parameters:
         - $ref: '#/components/parameters/blueprintId'
       responses:
@@ -17909,6 +17925,8 @@ paths:
           $ref: '#/components/responses/403'
         '404':
           $ref: '#/components/responses/404'
+        '409':
+          description: A deployment of this stack is already running
         '500':
           description: Blueprint deployment failed to dispatch
   /blueprint/{blueprintId}:
@@ -17957,6 +17975,8 @@ paths:
         leaves all existing values unchanged.
 
         **Note:** `name`, `tag`, and `icon` are required on every call.
+
+        On a stack, or on a member of a stack, it returns 400.
       parameters:
         - $ref: '#/components/parameters/blueprintId'
       requestBody:
@@ -17987,6 +18007,38 @@ paths:
             - is a lower major than the version the database runs
             - changes major while the running version is unknown (deploy the service first)
             - changes major on a database Qovery cannot upgrade (e.g. MySQL)
+    delete:
+      summary: Delete a blueprint and the services it created
+      operationId: deleteBlueprint
+      tags:
+        - Blueprint Main Calls
+      description: |
+        Deletes a blueprint and the services it created.
+        - A `ServiceBlueprint`: deletes its Helm or Terraform service, as the service's own delete does. The blueprint goes once the engine has deleted the service, or at once when it has no service (a failed dispatch).
+        - A stack: one deletion over its members, in reverse stage order. Each stage is deleted only once every later stage is gone. A failed step stops the deletion and keeps every member not yet deleted: `latest_deployment` then shows `phase` `DELETING`, `status` `FAILED` and `failed_member`, and calling this again retries.
+        - A stack whose members are being created or whose stages are being deployed returns 409: call this again once that deployment ends.
+        - A `ServiceBlueprint` whose service is still being created returns 409: call this again once that dispatch ends. A creation older than 45 minutes no longer blocks the delete.
+        - Allowed even when stacks are not enabled for the organization. On the blueprint of a stack member it returns 400, naming the stack.
+        - Needs the same permission as deleting the services the blueprint created.
+
+        A call while the deletion runs returns 202 again, so the call can be retried safely.
+      parameters:
+        - $ref: '#/components/parameters/blueprintId'
+      responses:
+        '202':
+          description: Deletion queued. GET /blueprint/{blueprintId} returns 404 once it is done.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          description: >-
+            The service of a `ServiceBlueprint` is still being created, or a
+            stack's members are being created or its stages deployed
 components:
   parameters:
     dbType:
@@ -19647,6 +19699,34 @@ components:
           allOf:
             - $ref: '#/components/schemas/BlueprintSpecOverrides'
           nullable: true
+        kind:
+          type: string
+          enum:
+            - ServiceBlueprint
+            - StackBlueprint
+          description: >-
+            The kind of blueprint the caller expects at `tag`. It is an
+            acknowledgement and never trusted: the API reads the kind from the
+            manifest it fetches for `tag`, and a different value returns 400
+            before anything is written. Absent means `ServiceBlueprint`, so a
+            stack tag sent without `kind` returns 400: a client that doesn't know
+            stacks can't create one.
+
+            For a `StackBlueprint`, `variables` holds the stack's inputs only: an
+            input the stack wires from an earlier stage returns 400, and so does a
+            non-null `spec_overrides`. Stacks are enabled per organization:
+            elsewhere a stack tag returns 403.
+          example: StackBlueprint
+        stage_sources:
+          type: array
+          description: >-
+            The Build of each stage of the stack whose manifest says
+            `source: Build`, exactly one entry per such stage. An unknown stage, a
+            stage that isn't a Build stage, a duplicate or a missing entry returns
+            400, and so does a non-empty list on a `ServiceBlueprint`.
+          items:
+            $ref: '#/components/schemas/BlueprintStageSourceRequest'
+          default: []
     BlueprintSpecOverrides:
       type: object
       description: >-
@@ -19766,6 +19846,14 @@ components:
         environment_id:
           type: string
           format: uuid
+        kind:
+          type: string
+          enum:
+            - ServiceBlueprint
+            - StackBlueprint
+          description: >-
+            The kind the blueprint's manifest declares. Absent on API servers older
+            than stacks: read it as `ServiceBlueprint`.
     BlueprintConfigurationVariable:
       type: object
       required:
@@ -19813,10 +19901,26 @@ components:
             with GET /blueprint/{blueprintId}, and match it against
             `latest_deployment.id` there to confirm that dispatch is this one rather
             than a later re-dispatch.
+
+            For a stack: the stack deployment. It covers member creation and the
+            deployment of every stage, and `latest_deployment.id` matches it.
         execution_id:
           type: string
-          description: Engine execution identifier for this dispatch
+          description: >-
+            Engine execution identifier for this dispatch.
+
+            For a stack: the first member's dispatch. Follow the stack with
+            GET /blueprint/{blueprintId}, whose `latest_deployment.execution_id` is
+            the execution running now.
           example: exec-abc-123
+        kind:
+          type: string
+          enum:
+            - ServiceBlueprint
+            - StackBlueprint
+          description: >-
+            The kind the blueprint's manifest declares. Absent on API servers older
+            than stacks: read it as `ServiceBlueprint`.
     BlueprintDetailsResponse:
       type: object
       required:
@@ -19849,19 +19953,37 @@ components:
           enum:
             - HELM
             - TERRAFORM
-          description: Type of the underlying service backing this blueprint
+            - STACK
+          description: >-
+            Type of the underlying service backing this blueprint. `STACK` for a
+            stack: its services are in `members`.
         service_id:
           type: string
           format: uuid
           nullable: true
           description: >-
             The service the dispatch produced. Null while the dispatch is still
-            running, and null if it failed.
+            running, and null if it failed. Always null for a stack.
         latest_deployment:
           allOf:
             - $ref: '#/components/schemas/BlueprintDeploymentStatusResponse'
           nullable: true
           description: Latest dispatch for this blueprint. Null if it was never dispatched.
+        kind:
+          type: string
+          enum:
+            - ServiceBlueprint
+            - StackBlueprint
+          description: >-
+            The kind the blueprint's manifest declares. Absent on API servers older
+            than stacks: read it as `ServiceBlueprint`.
+        members:
+          type: array
+          description: >-
+            A stack's members in stage order, the order they deploy in. Empty for a
+            `ServiceBlueprint`, absent on API servers older than stacks.
+          items:
+            $ref: '#/components/schemas/BlueprintStackMemberResponse'
     BlueprintDeploymentStatusResponse:
       type: object
       required:
@@ -19877,13 +19999,28 @@ components:
           format: uuid
         execution_id:
           type: string
-          description: Engine execution identifier for this dispatch
+          description: >-
+            Engine execution identifier for this dispatch.
+
+            For a stack: the execution running now, a member's dispatch while
+            `phase` is `CREATING_MEMBERS`, then the stages' deployment. Once the
+            stack deployment ends, the last one that ran. On a redeploy with no
+            member left to create, it holds the deployment request id until the
+            first engine execution starts.
           example: exec-abc-123
         status:
           type: string
           description: >-
             Status of the dispatch. Only the states a blueprint dispatch can reach,
             which is a subset of the deployment statuses used elsewhere in the API.
+
+            For a stack, only three of these values are sent: `DEPLOYING` while any
+            phase runs (`CREATING_MEMBERS`, `DEPLOYING_STAGES` or `DELETING`);
+            `RUNNING` once every stage is deployed (with `deploy=false`, once every
+            member exists); `FAILED` when a phase fails, with `phase` and
+            `failed_member` saying where. A stack never shows another value. A
+            finished deletion leaves no stack: GET /blueprint/{blueprintId} returns
+            404.
           enum:
             - WAITING_RUNNING
             - DEPLOYING
@@ -19904,7 +20041,100 @@ components:
         error_message:
           type: string
           nullable: true
-          description: The engine's failure message. Null unless the dispatch failed.
+          description: >-
+            The engine's failure message. Null unless the dispatch failed. For a
+            stack, the engine's message, or Qovery's own when the failure isn't the
+            engine's.
+        phase:
+          type: string
+          enum:
+            - CREATING_MEMBERS
+            - DEPLOYING_STAGES
+            - DELETING
+          nullable: true
+          description: >-
+            For a stack, the step the stack deployment is in, or the step it ended
+            in. `CREATING_MEMBERS` dispatches the members. `DEPLOYING_STAGES` runs
+            one deployment over the stages the stack owns, in order. `DELETING`
+            deletes them in reverse order. Null for a `ServiceBlueprint`, absent on
+            API servers older than stacks.
+        failed_member:
+          type: string
+          nullable: true
+          description: >-
+            The `stage` of the member that failed, as in `members[].stage`. Null
+            unless a stack deployment failed.
+          example: cdn
+    BlueprintStageSourceRequest:
+      type: object
+      description: >-
+        The Build that feeds one `source: Build` stage of a stack.
+      required:
+        - stage
+        - build
+      properties:
+        stage:
+          type: string
+          description: The stage name in the stack's manifest.
+          example: site
+        build:
+          description: |
+            The Build whose image the stage publishes, and the tag it follows.
+            - `BuildSource`'s rules apply as for an application: the Build is in the environment's project and the environment is on the Build's home cluster. The caller needs read access to the Build: an unknown Build, a Build of another project and a Build the caller can't read get the same 400.
+            - `tag` must be `latest`: the stage publishes the image its Build produces in the same deployment. A pinned tag returns 400, naming the stage and the tag.
+            - A stack can't be created in a production environment, which refuses `latest`: that returns 400. An environment that holds a stack can't be made a production environment either.
+            - A Build that uses the service catalog's Git token returns 400.
+            - The stage publishes one folder of the Build's image into the stack's bucket. The folder is a stack input in `variables`: an absolute path in the image, never `/`, with no `..`.
+            - The Build gets nothing from the stack: no stack output and no cloud credentials.
+            - Nothing here holds a token, a value or a variable: the Git settings and build variables are set on the Build through the Build API.
+          allOf:
+            - $ref: '#/components/schemas/BuildSource'
+    BlueprintStackMemberResponse:
+      type: object
+      description: >-
+        One service of a stack. Every field is always sent, null when it doesn't
+        apply to the member or isn't known yet.
+      required:
+        - stage
+        - service_type
+        - service_id
+        - blueprint_id
+        - tag
+      properties:
+        stage:
+          type: string
+          description: The stage name in the stack's manifest.
+          example: storage
+        service_type:
+          type: string
+          enum:
+            - HELM
+            - TERRAFORM
+            - PUBLISHER
+          description: >-
+            Type of the member's service. `PUBLISHER` publishes one folder of a
+            Build's image into the stack's bucket. No environment, status or
+            deployment stage listing returns a `PUBLISHER` service.
+        service_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The member's service. Null until it is created.
+        blueprint_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: >-
+            The member's own blueprint. Null for a `PUBLISHER`. A member can't be
+            deployed, updated, upgraded or deleted alone: those calls on its
+            blueprint return 400, naming the stack.
+        tag:
+          type: string
+          nullable: true
+          description: >-
+            The member's catalog tag, pinned by the stack to an exact version. Null
+            for a `PUBLISHER`.
+          example: AWS/s3/default/1.5.0
     BlueprintManifestResponse:
       type: object
       required:
