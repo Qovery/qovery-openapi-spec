@@ -28895,7 +28895,7 @@ components:
         * `SOURCE_NOT_FOUND`: for an entry the request adds, no such environment or project, or it is in another organization, or the caller can't view it. Kept entries never get it. These three get the same code on purpose, so the answer never tells whether an id exists.
         * `DIFFERENT_CLUSTER`: an environment source the request adds is on another cluster.
         * `SELF_REFERENCE`: an `ENVIRONMENT` entry names this environment, which can already reach itself.
-        * `TOO_MANY_SOURCES`: more than 50 entries in `sources`, counted as sent, before duplicates are removed.
+        * `TOO_MANY_SOURCES`: more than 50 entries in `sources`, counted as sent, before duplicates are removed. The entries are then not checked any further.
         * `NOT_AVAILABLE_YET`: the request adds an entry while the cluster's engine doesn't apply allowed traffic sources yet. The added entries are then not checked any further. Keeping or removing entries never gets it.
       enum:
         - SOURCE_NOT_FOUND
@@ -29188,9 +29188,10 @@ components:
         errors:
           type: array
           description: >-
-            Every refused entry, and the errors that concern the whole request. Nothing was saved.
-            Absent for a body that can't be read, for example an unknown `kind` or an id that is
-            not a UUID.
+            The errors that concern the whole request, and every refused entry among those checked:
+            after `TOO_MANY_SOURCES` no entry is checked, and after `NOT_AVAILABLE_YET` no added
+            entry is, so fixing those can reveal more refused entries. Nothing was saved. Absent for
+            a body that can't be read, for example an unknown `kind` or an id that is not a UUID.
           items:
             $ref: '#/components/schemas/AllowedTrafficSourceErrorResponse'
     EnvironmentEditRequest:
@@ -40114,8 +40115,10 @@ components:
             $ref: '#/components/schemas/CustomDomainProblemResponse'
     AllowedTrafficSourcesRejected:
       description: >-
-        Bad request. Nothing was saved. `errors` lists every refused entry, and the errors that
-        concern the whole request (`TOO_MANY_SOURCES`, `NOT_AVAILABLE_YET`) with a null `index`.
+        Bad request. Nothing was saved. `errors` lists the errors that concern the whole request
+        (`TOO_MANY_SOURCES`, `NOT_AVAILABLE_YET`), with a null `index`, and every refused entry
+        among those checked: after `TOO_MANY_SOURCES` no entry is checked, and after
+        `NOT_AVAILABLE_YET` no added entry is.
       content:
         application/problem+json:
           schema:
