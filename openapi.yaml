@@ -28992,7 +28992,7 @@ components:
             Whether the entry is applied. The first rule that applies wins:
             1. `NOT_APPLIED` with `NOT_ON_CLUSTER`: the source resolves to no namespace on this environment's cluster.
             2. `NOT_APPLIED` with `ENVIRONMENT_STATUS`: the environment's status is `NOT_APPLIED` (isolation off, the cluster's off switch, a cluster kind that doesn't support isolation, apps discovered by ArgoCD).
-            3. `PENDING_REDEPLOY` with `CHANGED_SINCE_LAST_DEPLOY`.
+            3. `PENDING_REDEPLOY` with `CHANGED_SINCE_LAST_DEPLOY`, except while the sources are held back from the engine (the environment's reason is then `ENGINE_OUTDATED` or `ENGINE_VERSION_UNKNOWN`): every deploy or restart leaves them out, so rule 5 applies.
             4. `APPLIED`, with a null `reason`: the environment's status is `APPLIED` (`BASE_POLICY_ONLY` included), so the last successful deploy or restart applied rules that hold this entry as it resolves now.
             5. Otherwise the environment's state (`PENDING_REDEPLOY` or `UNKNOWN`), with `ENVIRONMENT_STATUS`.
 
@@ -29005,8 +29005,8 @@ components:
     AllowedTrafficSourceRemovedResponse:
       type: object
       description: >-
-        A source that the list, as it resolves now, no longer holds, and that the latest deploy or
-        restart that carried this environment's rules or the latest successful one sent. `name` is
+        A source that the list, as it resolves now, no longer holds, and that the last deploy or
+        restart that carried this environment's rules or the last successful one sent. `name` is
         null and `visible` false when the source was deleted, since a deleted source leaves the list
         with it.
       required:
@@ -29054,7 +29054,9 @@ components:
             the sources the list resolves to and isolation is on, the status becomes
             `PENDING_REDEPLOY` with `SETTINGS_CHANGED` until the next deploy or restart, when the
             status precedence allows it: `CLUSTER_NOT_SUPPORTED`, `ARGOCD_DISCOVERED`,
-            `KILL_SWITCH_ON`, `NEVER_DEPLOYED` and `LAST_DEPLOYMENT_FAILED` still win, in that order.
+            `KILL_SWITCH_ON`, `NEVER_DEPLOYED`, `LAST_DEPLOYMENT_FAILED`, then `ENGINE_OUTDATED` or
+            `ENGINE_VERSION_UNKNOWN` while the sources are held back from the engine, still win, in
+            that order.
             An edit that resolves to the same sources, such as
             adding a project with no eligible environment on the cluster, changes nothing.
         sources:
@@ -29065,8 +29067,8 @@ components:
         removed_since_last_deploy:
           type: array
           description: >-
-            Sources that the list, as it resolves now, no longer holds, and that the latest deploy
-            or restart that carried this environment's rules or the latest successful one sent. A
+            Sources that the list, as it resolves now, no longer holds, and that the last deploy
+            or restart that carried this environment's rules or the last successful one sent. A
             failed deploy or restart can apply its rules before it fails, so a source either of them
             sent may still connect: it is listed until the next successful deploy or restart without
             it. Listed whenever an isolation policy may still be in place, `ARGOCD_DISCOVERED`
@@ -29703,6 +29705,8 @@ components:
         * `LAST_DEPLOYMENT_FAILED` (`PENDING_REDEPLOY`): the last deploy or restart failed.
         * `ENGINE_OUTDATED` (`PENDING_REDEPLOY`): the last deploy or restart ran on an engine that doesn't apply isolation. The engine must be updated, then the environment redeployed; how depends on where the engine runs, and that deployment's log says which.
         * `ENGINE_VERSION_UNKNOWN` (`UNKNOWN`): the engine version of the last deploy can't be compared.
+
+        Both also come when the environment's allowed traffic sources resolve to at least one namespace and the engine that deploys the cluster's environments now is older than the first version that applies them (`ENGINE_OUTDATED`), or its version or that first version can't be compared (`ENGINE_VERSION_UNKNOWN`): every deploy or restart then leaves the sources out, so these reasons win over `SETTINGS_CHANGED`.
       enum:
         - BASE_POLICY_ONLY
         - ISOLATION_OFF
