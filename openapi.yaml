@@ -29052,8 +29052,9 @@ components:
             returns it. The list is used only while the environment is isolated. When an edit changes
             the sources the list resolves to and isolation is on, the status becomes
             `PENDING_REDEPLOY` with `SETTINGS_CHANGED` until the next deploy or restart, when the
-            status precedence allows it: `ISOLATION_OFF`, `KILL_SWITCH_ON`, `CLUSTER_NOT_SUPPORTED`
-            and `ARGOCD_DISCOVERED` still win. An edit that resolves to the same sources, such as
+            status precedence allows it: `CLUSTER_NOT_SUPPORTED`, `ARGOCD_DISCOVERED`,
+            `KILL_SWITCH_ON`, `NEVER_DEPLOYED` and `LAST_DEPLOYMENT_FAILED` still win, in that order.
+            An edit that resolves to the same sources, such as
             adding a project with no eligible environment on the cluster, changes nothing.
         sources:
           type: array
