@@ -24648,11 +24648,13 @@ components:
           description: |
             AWS EKS with Karpenter only. How Karpenter treats soft scheduling preferences (preferred
             node and pod affinities and anti-affinities, `ScheduleAnyway` topology spread constraints)
-            when it provisions and consolidates nodes. `Respect` (default) treats them as constraints;
-            `Ignore` lets Karpenter pack pods onto fewer nodes, the way kube-scheduler would place them.
+            when it provisions and consolidates nodes. `Respect` (default) treats them as requirements,
+            relaxed only when a pod can't be scheduled otherwise; `Ignore` lets Karpenter pack pods onto
+            fewer nodes, the way kube-scheduler would place them.
             Cluster-wide: it also applies to Qovery's own components (Envoy, nginx, CoreDNS), whose
             replicas can end up on one node or in one zone. Applied on the next cluster deploy, which
-            restarts the Karpenter controller. Not available on catalog-managed clusters.
+            restarts the Karpenter controller.
+            Not available on catalog-managed clusters: the key is not returned and is not kept if sent.
         pleco.resources_ttl:
           type: integer
           deprecated: true
