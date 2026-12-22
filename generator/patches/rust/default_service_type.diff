@@ -115,7 +115,7 @@ diff --git a/src/models/job_type_enum.rs b/src/models/job_type_enum.rs
 index 0491807..5e4ae86 100644
 --- a/src/models/job_type_enum.rs
 +++ b/src/models/job_type_enum.rs
-@@ -37,3 +37,11 @@ impl Default for JobTypeEnum {
+@@ -37,3 +37,15 @@ impl Default for JobTypeEnum {
      }
  }
  
@@ -127,7 +127,26 @@ index 0491807..5e4ae86 100644
 +pub fn job_type_cron() -> JobTypeEnum {
 +    JobTypeEnum::Cron
 +}
++
++pub fn job_type_keda() -> JobTypeEnum {
++    JobTypeEnum::Keda
++}
 \ No newline at end of file
+diff --git a/src/models/keda_job_response.rs b/src/models/keda_job_response.rs
+--- a/src/models/keda_job_response.rs
++++ b/src/models/keda_job_response.rs
+@@ -76,9 +76,9 @@ pub struct KedaJobResponse {
+     /// Icon URI representing the job.
+     #[serde(rename = "icon_uri")]
+     pub icon_uri: String,
+-    #[serde(rename = "service_type")]
++    #[serde(rename = "service_type", default="models::service_type_enum::service_type_job")]
+     pub service_type: models::ServiceTypeEnum,
+-    #[serde(rename = "job_type")]
++    #[serde(rename = "job_type", default="models::job_type_enum::job_type_keda")]
+     pub job_type: models::JobTypeEnum,
+     #[serde(rename = "schedule")]
+     pub schedule: models::KedaJobResponseAllOfSchedule,
 diff --git a/src/models/lifecycle_job_response.rs b/src/models/lifecycle_job_response.rs
 index d587142..c608c5b 100644
 --- a/src/models/lifecycle_job_response.rs
