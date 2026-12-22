@@ -24605,6 +24605,40 @@ components:
             Applies on cluster deploy; environments whose services have several custom domains, a wildcard domain, or more than one public HTTP/gRPC port, with a Qovery-generated certificate, need a redeploy.
             Changing it makes long-lived connections (WebSocket, gRPC, SSE) on the affected listeners reconnect once.
             Not available on catalog-managed clusters: the key is not returned and is not kept if sent.
+        envoy.proxy.vcpu.request_in_milli_cpu:
+          type: integer
+          nullable: true
+          minimum: 100
+          maximum: 4000
+          description: |
+            CPU request, in millicores, of each Envoy proxy behind the cluster's public gateway. It sizes neither the Envoy Gateway controller (`envoy.vcpu.*`) nor any other Gateway.
+            When null or absent, Envoy Gateway's default request of 100m applies, also when other `envoy.proxy.*` keys are set.
+            Applies on the next cluster deploy, not on an environment deploy. Setting it, or changing it while an `envoy.proxy.*` key stays set, rolls the proxies, starting the new ones before the old ones stop. Clearing the last `envoy.proxy.*` key rolls them back to Envoy Gateway's defaults with Kubernetes' default rolling update, which can stop up to 25% of the proxies before new ones are ready.
+            Only on managed AWS, GCP, Scaleway and Azure clusters with `k8s.deploy_api_gateway` set to true.
+            Not available on catalog-managed clusters: the key is not returned and is not kept if sent.
+        envoy.proxy.memory.request_in_mib:
+          type: integer
+          nullable: true
+          minimum: 256
+          maximum: 8192
+          description: |
+            Memory request, in MiB, of each Envoy proxy behind the cluster's public gateway. It sizes neither the Envoy Gateway controller (`envoy.memory.*`) nor any other Gateway.
+            When null or absent, Envoy Gateway's default request of 512Mi applies, also when other `envoy.proxy.*` keys are set.
+            Applies on the next cluster deploy, not on an environment deploy. Setting it, or changing it while an `envoy.proxy.*` key stays set, rolls the proxies, starting the new ones before the old ones stop. Clearing the last `envoy.proxy.*` key rolls them back to Envoy Gateway's defaults with Kubernetes' default rolling update, which can stop up to 25% of the proxies before new ones are ready.
+            Only on managed AWS, GCP, Scaleway and Azure clusters with `k8s.deploy_api_gateway` set to true.
+            Not available on catalog-managed clusters: the key is not returned and is not kept if sent.
+        envoy.proxy.memory.limit_in_mib:
+          type: integer
+          nullable: true
+          minimum: 512
+          maximum: 16384
+          description: |
+            Memory limit, in MiB, of each Envoy proxy behind the cluster's public gateway. It sizes neither the Envoy Gateway controller (`envoy.memory.*`) nor any other Gateway.
+            When null or absent, the proxies have no memory limit. When set, a proxy that uses more memory than the limit is restarted.
+            Must be at least `envoy.proxy.memory.request_in_mib` when both are set.
+            Applies on the next cluster deploy, not on an environment deploy. Setting it, or changing it while an `envoy.proxy.*` key stays set, rolls the proxies, starting the new ones before the old ones stop. Clearing the last `envoy.proxy.*` key rolls them back to Envoy Gateway's defaults with Kubernetes' default rolling update, which can stop up to 25% of the proxies before new ones are ready.
+            Only on managed AWS, GCP, Scaleway and Azure clusters with `k8s.deploy_api_gateway` set to true.
+            Not available on catalog-managed clusters: the key is not returned and is not kept if sent.
         nginx.hpa.cpu_utilization_percentage_threshold:
           type: integer
           description: hpa cpu threshold in percentage
