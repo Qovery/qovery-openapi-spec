@@ -17844,6 +17844,37 @@ paths:
           description: Malformed blueprint tag
         '502':
           description: Failed to fetch blueprint manifest from GitHub
+  /environment/{environmentId}/blueprintStack:
+    get:
+      summary: List the blueprint stacks of an environment
+      operationId: listBlueprintStacks
+      tags:
+        - Blueprint Main Calls
+      description: >-
+        Lists the stacks of this environment only, in creation order: each with its
+        members, its latest deployment and, for a stack that publishes a site, the
+        site's address and the Git source it is built from. `results` is empty when
+        the environment has no stack. Stacks are listed even in an organization
+        where they aren't enabled.
+
+        The list holds no variable, input, wiring or error text, and no output but
+        the site's `url`. Read why a deployment failed with GET
+        /blueprint/{blueprintId}.
+      parameters:
+        - $ref: '#/components/parameters/environmentId'
+      responses:
+        '200':
+          description: The environment's stacks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlueprintStackListResponse'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
   /blueprint/{blueprintId}/update:
     get:
       summary: Check if a blueprint service has an available update
@@ -20236,6 +20267,249 @@ components:
             The member's catalog tag, pinned by the stack to an exact version. Null
             for a `PUBLISHER`.
           example: AWS/s3/default/1.5.0
+    BlueprintStackListResponse:
+      type: object
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          description: The environment's stacks, in creation order. Empty when it has none.
+          items:
+            $ref: '#/components/schemas/BlueprintStackListItem'
+    BlueprintStackListItem:
+      type: object
+      description: >-
+        One stack of the environment, as listed by GET
+        /environment/{environmentId}/blueprintStack.
+      required:
+        - id
+        - name
+        - icon_uri
+        - tag
+        - members
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: >-
+            The stack's id: the `blueprintId` that GET and DELETE
+            /blueprint/{blueprintId} and POST /blueprint/{blueprintId}/deploy take.
+        name:
+          type: string
+          example: my-site
+        icon_uri:
+          type: string
+          format: uri
+          description: The icon the stack was created with.
+          example: 'app://qovery-console/cloudfront'
+        tag:
+          type: string
+          description: The stack's catalog tag.
+          example: AWS/static-frontend/default/1.0.0
+        members:
+          type: array
+          description: The stack's members in stage order, the order they deploy in.
+          items:
+            $ref: '#/components/schemas/BlueprintStackListMember'
+        latest_deployment:
+          allOf:
+            - $ref: '#/components/schemas/BlueprintStackListDeployment'
+          nullable: true
+          description: >-
+            The stack's latest deployment, as `latest_deployment` on GET
+            /blueprint/{blueprintId} without its error message. Null when the stack
+            has no deployment.
+        site:
+          allOf:
+            - $ref: '#/components/schemas/BlueprintStackListSite'
+          nullable: true
+          description: >-
+            The site the stack publishes. Null for a stack with no `PUBLISHER`
+            member.
+    BlueprintStackListMember:
+      type: object
+      description: >-
+        One service of a stack. Every field is always sent, null when it doesn't
+        apply to the member or isn't known yet.
+      required:
+        - stage
+        - service_type
+        - service_id
+        - blueprint_id
+        - tag
+        - status
+      properties:
+        stage:
+          type: string
+          description: The stage name in the stack's manifest.
+          example: storage
+        service_type:
+          type: string
+          enum:
+            - HELM
+            - TERRAFORM
+            - PUBLISHER
+          description: >-
+            Type of the member's service. `PUBLISHER` publishes one folder of a
+            Build's image into the stack's bucket; no environment, status or
+            deployment stage listing returns its service.
+        service_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The member's service. Null until the member's service exists.
+        blueprint_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The member's own blueprint. Null for a `PUBLISHER`.
+        tag:
+          type: string
+          nullable: true
+          description: >-
+            The member's catalog tag, pinned by the stack to an exact version. Null
+            for a `PUBLISHER`.
+          example: AWS/s3/default/1.5.0
+        status:
+          allOf:
+            - $ref: '#/components/schemas/StateEnum'
+          nullable: true
+          description: >-
+            The member's status in the environment's latest deployment. Null when
+            its service doesn't exist or has never been deployed. `QUEUED` while the
+            stack's deployment runs and the member hasn't started in it.
+    BlueprintStackListDeployment:
+      type: object
+      description: >-
+        One create, redeploy or delete of a stack, across every execution it
+        starts.
+      required:
+        - id
+        - execution_id
+        - status
+        - phase
+        - started_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The stack deployment, as `latest_deployment.id` on GET /blueprint/{blueprintId}.
+        execution_id:
+          type: string
+          description: >-
+            Engine execution identifier, as `latest_deployment.execution_id` on GET
+            /blueprint/{blueprintId}: the execution running now, or the last one
+            that ran once the deployment ends. While the stages' deployment waits
+            for its first engine execution, it holds that deployment request's id.
+          example: exec-abc-123
+        status:
+          type: string
+          enum:
+            - DEPLOYING
+            - RUNNING
+            - FAILED
+          description: >-
+            `DEPLOYING` while any phase runs. `RUNNING` once every stage is deployed
+            (with `deploy=false`, once every member exists). `FAILED` when a phase
+            fails, with `phase` and `failed_member` saying where.
+        phase:
+          type: string
+          enum:
+            - CREATING_MEMBERS
+            - DEPLOYING_STAGES
+            - DELETING
+          description: >-
+            The step the deployment is in, or the step it ended in.
+            `CREATING_MEMBERS` creates the members, `DEPLOYING_STAGES` deploys the
+            stages in order, `DELETING` deletes them in reverse order.
+        failed_member:
+          type: string
+          nullable: true
+          description: >-
+            The stage name of the first member that failed, as in
+            `members[].stage`. Null unless `status` is `FAILED`, and null on a
+            failure no member caused.
+          example: cdn
+        started_at:
+          type: string
+          format: date-time
+        terminated_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the deployment ended. Null while it runs.
+    BlueprintStackListSite:
+      type: object
+      description: >-
+        The site a stack serves: its address, and the Git source its `PUBLISHER`
+        member's Build builds.
+      properties:
+        url:
+          type: string
+          format: uri
+          nullable: true
+          description: >-
+            The HTTPS address the site is served at: the non-secret `url` output of
+            the stack's member that has one (the CDN), as its last deploy reported
+            it. Null before the CDN's first deploy.
+          example: 'https://d111111abcdef8.cloudfront.net'
+        source:
+          allOf:
+            - $ref: '#/components/schemas/BlueprintStackListSiteSource'
+          nullable: true
+          description: The Git source of the site. Null when the publisher's Build is gone.
+    BlueprintStackListSiteSource:
+      type: object
+      description: >-
+        The Git repository the publisher's Build builds, and the commit it last
+        built: the published one, unless another service has deployed the same
+        Build since. Holds no Git token.
+      required:
+        - provider
+        - name
+        - url
+        - branch
+      properties:
+        provider:
+          $ref: '#/components/schemas/GitProviderEnum'
+        name:
+          type: string
+          description: The repository's name on its Git provider.
+          example: Qovery/simple-node-app
+        url:
+          type: string
+          format: uri
+          description: The repository's address, without user info, query or fragment.
+          example: 'https://github.com/Qovery/simple-node-app'
+        branch:
+          type: string
+          description: The branch the Build builds.
+          example: main
+        commit_id:
+          type: string
+          nullable: true
+          description: The commit the Build last built. Null before its first build.
+        commit_message:
+          type: string
+          nullable: true
+          description: That commit's message. Null before the Build's first build.
+        commit_author_name:
+          type: string
+          nullable: true
+          description: That commit's author. Null before the Build's first build.
+        commit_author_avatar_url:
+          type: string
+          nullable: true
+          description: >-
+            That commit's author avatar. Null before the Build's first build, or
+            when the Git provider gave none.
+        commit_page_url:
+          type: string
+          nullable: true
+          description: >-
+            That commit's page on the Git provider. Null before the Build's first
+            build, or when the Git provider gave none.
     BlueprintManifestResponse:
       type: object
       required:
