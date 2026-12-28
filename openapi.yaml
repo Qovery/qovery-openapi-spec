@@ -24870,6 +24870,20 @@ components:
             Specify the [IMDS](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-metadata.html) version you want to use:
               * `required`: IMDS V2 only
               * `optional`: IMDS V1 + V2
+        aws.eks.ec2.metadata_hop_limit:
+          type: integer
+          minimum: 1
+          maximum: 2
+          default: 2
+          description: |
+            AWS EKS only. IMDSv2 response hop limit of the nodes Qovery creates for the cluster (managed node groups and
+            Karpenter node classes). `2`: pods can get a metadata token and read the node's IAM role credentials. `1`: pods
+            outside the host network get no metadata token, so they can't read the node's IAM role credentials, instance
+            metadata or user data. Not covered: host-network, privileged, host-PID and host-path pods.
+            `1` requires `aws.eks.ec2.metadata_imds` set to `required` and is refused on other cluster kinds. Pods that use the
+            node's role, including through `aws.eks.node_iam_policy_arns`, must move to IRSA or EKS Pod Identity first.
+            Nodes get it when they are replaced: managed node groups during the cluster update, Karpenter nodes after it,
+            within the node pools' disruption budgets. Changing it either way replaces every node. When absent, it is 2.
         aws.eks.vpc_cni.enable_policy_event_logs:
           type: string
           enum:
