@@ -2378,6 +2378,172 @@ paths:
           $ref: '#/components/responses/403'
         '404':
           $ref: '#/components/responses/404'
+  '/organization/{organizationId}/cluster/{clusterId}/nodePool':
+    get:
+      summary: List custom node pools
+      description: >-
+        Lists the custom node pools of the cluster, in addition to its built-in Karpenter node
+        pools (stable, default, gpu, cronjob), which this route doesn't return. Available only on
+        AWS EKS clusters with Karpenter. The cluster GET and PUT don't carry custom node pools: use
+        these routes. Early access: creating and editing custom node pools is enabled per
+        organization; listing always works.
+      operationId: listClusterNodePools
+      parameters:
+        - $ref: '#/components/parameters/organizationId'
+        - $ref: '#/components/parameters/clusterId'
+      tags:
+        - Clusters
+      responses:
+        '200':
+          description: Custom node pools of the cluster, empty when it has none
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterNodePoolResponseList'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          description: The cluster doesn't exist
+    post:
+      summary: Create a custom node pool
+      description: >-
+        Creates a custom node pool on the cluster. Early access: creating and editing custom node
+        pools is enabled per organization. Available only on AWS EKS clusters with Karpenter, at
+        most 10 custom node pools per cluster. A custom pool is applied at the next cluster
+        deployment: the cluster shows as out of date until then, and no deployment starts on its
+        own. The cluster GET and PUT don't carry custom node pools.
+      operationId: createClusterNodePool
+      parameters:
+        - $ref: '#/components/parameters/organizationId'
+        - $ref: '#/components/parameters/clusterId'
+      tags:
+        - Clusters
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClusterNodePoolRequest'
+      responses:
+        '201':
+          description: Created the custom node pool
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterNodePoolResponse'
+        '400':
+          description: >-
+            Bad request, and nothing is created. The message says which rule the request breaks
+            (a reserved or invalid name, a field out of range, the cluster already has 10 custom
+            node pools) or why the cluster can't have custom node pools: the organization isn't in
+            the early access yet, or the cluster isn't an AWS EKS cluster with Karpenter. Fix the
+            field it names and send the request again.
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          description: The cluster doesn't exist
+        '409':
+          description: >-
+            The cluster already has a custom node pool with this name. Pick another name, or edit
+            the existing pool.
+  '/organization/{organizationId}/cluster/{clusterId}/nodePool/{nodePoolName}':
+    get:
+      summary: Get a custom node pool
+      description: >-
+        Returns one custom node pool of the cluster, as stored. Available only on AWS EKS clusters
+        with Karpenter. Early access: creating and editing custom node pools is enabled per
+        organization; reading always works.
+      operationId: getClusterNodePool
+      parameters:
+        - $ref: '#/components/parameters/organizationId'
+        - $ref: '#/components/parameters/clusterId'
+        - $ref: '#/components/parameters/nodePoolName'
+      tags:
+        - Clusters
+      responses:
+        '200':
+          description: The custom node pool
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterNodePoolResponse'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          description: The cluster doesn't exist, or it has no custom node pool with this name
+    put:
+      summary: Edit a custom node pool
+      description: >-
+        Replaces every setting of the custom node pool with the request; the name can't change.
+        Early access: creating and editing custom node pools is enabled per organization. A custom
+        pool is applied at the next cluster deployment: the cluster shows as out of date until
+        then, and no deployment starts on its own. The cluster GET and PUT don't carry custom node
+        pools.
+      operationId: editClusterNodePool
+      parameters:
+        - $ref: '#/components/parameters/organizationId'
+        - $ref: '#/components/parameters/clusterId'
+        - $ref: '#/components/parameters/nodePoolName'
+      tags:
+        - Clusters
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClusterNodePoolEditRequest'
+      responses:
+        '200':
+          description: Edited the custom node pool
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterNodePoolResponse'
+        '400':
+          description: >-
+            Bad request, and nothing is changed. The message says which rule the request breaks
+            (a field out of range) or why the cluster can't have custom node pools: the
+            organization isn't in the early access yet, or the cluster isn't an AWS EKS cluster
+            with Karpenter. Fix the field it names and send the request again.
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          description: The cluster doesn't exist, or it has no custom node pool with this name
+    delete:
+      summary: Delete a custom node pool
+      description: >-
+        Deletes the custom node pool. Its nodes go away at the next cluster deployment. Deleting
+        works whether or not the organization is in the early access, but is refused while saved
+        services still select the pool.
+      operationId: deleteClusterNodePool
+      parameters:
+        - $ref: '#/components/parameters/organizationId'
+        - $ref: '#/components/parameters/clusterId'
+        - $ref: '#/components/parameters/nodePoolName'
+      tags:
+        - Clusters
+      responses:
+        '204':
+          $ref: '#/components/responses/204-deletion'
+        '400':
+          description: >-
+            Saved services still select the node pool, by its name or by one of its labels, and
+            nothing is deleted. The message lists them (at most 20, with the total): change their
+            node affinity, then delete the pool again. Helm services are not checked.
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          description: The cluster doesn't exist, or it has no custom node pool with this name
   '/organization/{organizationId}/cluster/{clusterId}/routingTable':
     get:
       summary: Get routing table
@@ -18236,6 +18402,13 @@ components:
       schema:
         type: string
         format: uuid
+    nodePoolName:
+      name: nodePoolName
+      in: path
+      description: Name of a custom node pool of the cluster
+      required: true
+      schema:
+        type: string
     containerId:
       name: containerId
       in: path
@@ -36597,6 +36770,150 @@ components:
           $ref: '#/components/schemas/KarpenterGpuNodePoolOverride'
         cronjob_override:
           $ref: '#/components/schemas/KarpenterCronjobNodePoolOverride'
+    ClusterNodePoolEditRequest:
+      title: ClusterNodePoolEditRequest
+      type: object
+      description: >-
+        Settings of a custom Karpenter node pool, next to the cluster's built-in node pools
+        (stable, default, gpu, cronjob). Available only on AWS EKS clusters with Karpenter. Early
+        access: creating and editing custom node pools is enabled per organization. A custom pool
+        is applied at the next cluster deployment. The cluster GET and PUT don't carry custom node
+        pools. An edit replaces every setting of the pool with the request.
+      required:
+        - requirements
+        - limits
+        - spot_enabled
+      properties:
+        description:
+          type: string
+          maxLength: 255
+          description: Free text shown to the cluster's users. Absent means no description.
+        requirements:
+          type: array
+          description: >-
+            Which instances the pool's nodes may use. Keys `InstanceFamily`, `InstanceSize` and
+            `Arch` only. At least one instance type of the cluster's region must match, and none
+            of the matching ones may have a GPU.
+          items:
+            $ref: '#/components/schemas/KarpenterNodePoolRequirement'
+        limits:
+          description: >-
+            Total resources the pool's nodes may add up to. `enabled` must be true, with
+            `max_cpu_in_vcpu` at least 6 and `max_memory_in_gibibytes` at least 6.
+          allOf:
+            - $ref: '#/components/schemas/KarpenterNodePoolLimits'
+        consolidation:
+          description: >-
+            Consolidation window of the pool, with the same rules as on the built-in node pools.
+          allOf:
+            - $ref: '#/components/schemas/KarpenterNodePoolConsolidation'
+        consolidate_after:
+          type: string
+          description: >-
+            Time to wait before consolidating empty or underutilized nodes (e.g., 1m, 10m, 1h).
+            Maximum: 24h, the same rule as on the built-in node pools.
+          example: '30s'
+          pattern: '^\d+(s|m|h)$'
+        spot_enabled:
+          type: boolean
+          description: >-
+            Whether the pool runs on spot instances. Set per pool: it never follows the cluster's
+            deprecated top-level `spot_enabled`.
+        labels:
+          type: object
+          maxProperties: 20
+          description: >-
+            Kubernetes labels set on every node of the pool, at most 20. A service selects the
+            pool by its name (`karpenter.sh/nodepool`) or by one of these labels. Keys are
+            Kubernetes qualified names (an optional DNS prefix, then `/` and a name of at most 63
+            characters), outside the reserved domains `kubernetes.io`, `k8s.io`, `karpenter.sh`,
+            `karpenter.k8s.aws` and `qovery.com` (and their subdomains) and the `nodepool/`
+            prefix. Values are Kubernetes label values: empty, or at most 63 characters, starting
+            and ending with a letter or a digit, with only letters, digits, `-`, `_` and `.` in
+            between.
+          example:
+            team: data
+          additionalProperties:
+            type: string
+            maxLength: 63
+            pattern: '^(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])?$'
+        taints:
+          type: array
+          maxItems: 10
+          description: Kubernetes taints set on every node of the pool, at most 10.
+          items:
+            $ref: '#/components/schemas/ClusterNodePoolTaint'
+        disk_size_in_gib:
+          type: integer
+          nullable: true
+          description: >-
+            Disk size of each node of the pool, in GiB, from the cluster's minimum disk size up to
+            16384. `null` or absent means the cluster's disk size.
+          example: 100
+    ClusterNodePoolRequest:
+      title: ClusterNodePoolRequest
+      allOf:
+        - type: object
+          required:
+            - name
+          properties:
+            name:
+              type: string
+              maxLength: 32
+              pattern: '^[a-z]([-a-z0-9]*[a-z0-9])?$'
+              description: >-
+                Name of the pool, unique on the cluster: lowercase letters, digits and `-`,
+                starting with a letter and ending with a letter or a digit, at most 32 characters.
+                It becomes the node pool's name in Kubernetes (`karpenter.sh/nodepool`) and can't
+                change after creation. Reserved, and refused: `stable`, `default`, `gpu`,
+                `cronjob`, and any name starting with `qovery-` or `karpenter`.
+              example: data-jobs
+        - $ref: '#/components/schemas/ClusterNodePoolEditRequest'
+    ClusterNodePoolTaint:
+      title: ClusterNodePoolTaint
+      type: object
+      required:
+        - key
+        - effect
+      properties:
+        key:
+          type: string
+          description: >-
+            A Kubernetes qualified name, outside the reserved domains of the pool's label keys,
+            and not `nvidia.com/gpu` or under `node.kubernetes.io/` or
+            `node.cloudprovider.kubernetes.io/`.
+          example: dedicated
+        value:
+          type: string
+          maxLength: 63
+          pattern: '^(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])?$'
+          description: >-
+            A Kubernetes label value: empty, or at most 63 characters, starting and ending with a
+            letter or a digit, with only letters, digits, `-`, `_` and `.` in between. Absent
+            means a taint with no value.
+          example: data
+        effect:
+          type: string
+          enum:
+            - NoSchedule
+            - PreferNoSchedule
+          description: >-
+            `NoSchedule`: only pods that tolerate the taint run on the pool's nodes.
+            `PreferNoSchedule`: other pods go there only when no other node fits.
+    ClusterNodePoolResponse:
+      title: ClusterNodePoolResponse
+      description: A custom node pool of the cluster, as stored.
+      allOf:
+        - $ref: '#/components/schemas/Base'
+        - $ref: '#/components/schemas/ClusterNodePoolRequest'
+    ClusterNodePoolResponseList:
+      title: ClusterNodePoolResponseList
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClusterNodePoolResponse'
     KarpenterNodePoolRequirementKey:
       title: KarpenterNodePoolRequirementKey
       x-stoplight:
