@@ -2438,8 +2438,9 @@ paths:
             Bad request, and nothing is created. The message says which rule the request breaks
             (a reserved or invalid name, a field out of range, the cluster already has 10 custom
             node pools) or why the cluster can't have custom node pools: the organization isn't in
-            the early access yet, or the cluster isn't an AWS EKS cluster with Karpenter. Fix the
-            field it names and send the request again.
+            the early access yet, the cluster isn't an AWS EKS cluster with Karpenter, or the
+            cluster is catalog-managed ("Custom node pools are not available on catalog-managed
+            clusters"). Fix the field it names and send the request again.
         '401':
           $ref: '#/components/responses/401'
         '403':
@@ -2509,8 +2510,9 @@ paths:
           description: >-
             Bad request, and nothing is changed. The message says which rule the request breaks
             (a field out of range) or why the cluster can't have custom node pools: the
-            organization isn't in the early access yet, or the cluster isn't an AWS EKS cluster
-            with Karpenter. Fix the field it names and send the request again.
+            organization isn't in the early access yet, the cluster isn't an AWS EKS cluster with
+            Karpenter, or the cluster is catalog-managed ("Custom node pools are not available on
+            catalog-managed clusters"). Fix the field it names and send the request again.
         '401':
           $ref: '#/components/responses/401'
         '403':
@@ -36846,6 +36848,7 @@ components:
         disk_size_in_gib:
           type: integer
           nullable: true
+          maximum: 16384
           description: >-
             Disk size of each node of the pool, in GiB, from the cluster's minimum disk size up to
             16384. `null` or absent means the cluster's disk size.
