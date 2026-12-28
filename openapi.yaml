@@ -24895,6 +24895,20 @@ components:
             `aws.eks.vpc_cni.enable_policy_event_logs` is `"true"`. At `info` the agent logs
             denied connections; `debug` also logs accepted ones. While event logs are on, changing
             the level restarts the `aws-node` pods on every node at the next cluster update.
+        aws.eks.vpc_cni.enable_pod_security_groups:
+          type: string
+          enum:
+            - "false"
+            - "true"
+          default: "false"
+          description: |
+            AWS EKS with Karpenter only, Kubernetes 1.34 or later. Turns on security groups for pods
+            on the VPC CNI, so a `SecurityGroupPolicy` deployed in an environment gives its pods
+            their own security group. Send the value as a string (`"true"`, not `true`).
+            Applied on the next cluster update, which restarts the `aws-node` pods on every node.
+            Before relying on it to isolate a database, block pod access to the instance metadata
+            service in every environment of the cluster: see the documentation.
+            Turning it off is breaking: recreated pods lose their own security group.
         aws.eks.ec2.ami:
           type: string
           default: AmazonLinux2023
