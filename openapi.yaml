@@ -25057,6 +25057,47 @@ components:
           description: |-
             Enable the AWS ALB controller to manage the load balancer for the cluster.
             Note: Changing this feature will create a 10 min max downtime on your application's public access (time to delete, replace and propagate DNS of the new load balancer) and will requiere to update all services with TCP/UDP open ports.
+        aws.eks.alb_controller.replicas:
+          type: integer
+          description: |
+            AWS only. Number of replicas of the AWS Load Balancer Controller. At least 1; 2 or more on a production cluster, for high availability.
+            Default: 2.
+        aws.eks.alb_controller.vpa.vcpu.min_in_milli_cpu:
+          type: integer
+          description: |
+            AWS only. Minimum CPU, in millicores, the vertical pod autoscaler gives the AWS Load Balancer Controller. At most `aws.eks.alb_controller.vpa.vcpu.max_in_milli_cpu`.
+            Default: 250.
+        aws.eks.alb_controller.vpa.vcpu.max_in_milli_cpu:
+          type: integer
+          description: |
+            AWS only. Maximum CPU, in millicores, the vertical pod autoscaler gives the AWS Load Balancer Controller. At least `aws.eks.alb_controller.vpa.vcpu.min_in_milli_cpu`.
+            Default: 250.
+        aws.eks.alb_controller.vpa.memory.min_in_mib:
+          type: integer
+          description: |
+            AWS only. Minimum memory, in MiB, the vertical pod autoscaler gives the AWS Load Balancer Controller. At most `aws.eks.alb_controller.vpa.memory.max_in_mib`.
+            Default: 128.
+        aws.eks.alb_controller.vpa.memory.max_in_mib:
+          type: integer
+          description: |
+            AWS only. Maximum memory, in MiB, the vertical pod autoscaler gives the AWS Load Balancer Controller. At least `aws.eks.alb_controller.vpa.memory.min_in_mib`.
+            Default: 128.
+        aws.eks.alb_controller.load_balancer_source_ranges:
+          type: array
+          description: |
+            AWS only. IP ranges, IPv4 or IPv6 in CIDR notation, allowed to reach the cluster's network load balancer. They apply to every service behind it.
+            A range added to the list must be in canonical form, with no host bits set.
+            Default: an empty list.
+          items:
+            type: string
+        aws.eks.alb_controller.load_balancer_scheme:
+          type: string
+          description: |
+            AWS only. Whether the cluster's load balancer can be reached from the internet:
+              * `internet-facing`: reachable from the internet
+              * `internal`: reachable only from the cluster's VPC, for example for internal tools behind a VPN
+            Changing it replaces the load balancer, with up to a few minutes of downtime.
+            Default: `internet-facing`.
         aws.eks.enable_efs_addon:
           type: boolean
           description: Enable the AWS EFS CSI driver EKS add-on to provision EFS-backed persistent volumes on the cluster.
@@ -25091,6 +25132,15 @@ components:
         load_balancer.size:
           type: string
           description: Select the size of the main load_balancer (only effective for Scaleway)
+        cluster.profile:
+          type: string
+          description: |
+            Sizing profile of the cluster, which sets its default resource allocation. One of:
+              * `Small`: 3 to 5 nodes, 12 to 20 vCPUs, about 50 to 100 pods (development, staging, small internal tools)
+              * `Medium`: 6 to 10 nodes, 48 to 80 vCPUs, about 200 to 400 pods (most production apps)
+              * `Large`: 11 to 20 nodes, 176 to 320 vCPUs, about 500 to 1,000 pods (high traffic, many microservices)
+              * `ExtraLarge`: more than 20 nodes, 400 vCPUs and 1,000 pods (intensive data processing, AI workloads)
+            Default: `Medium`.
         cluster.zones_count:
           type: integer
           minimum: 1
@@ -25145,9 +25195,24 @@ components:
           description: List of CIDRs allowed to access the Redis database
           items:
             type: string
+        aws.iam.enable_admin_group_sync:
+          type: boolean
+          description: |
+            AWS EKS only. Members of the AWS IAM group `aws.iam.admin_group` become administrators of the cluster. `aws.iam.admin_group` must be set when it is true.
+            Default: true.
         aws.iam.admin_group:
           type: string
           description: AWS IAM group name with cluster access
+        aws.iam.enable_sso:
+          type: boolean
+          description: |
+            AWS EKS only. Lets IAM users connect to the cluster with AWS SSO, through the role `aws.iam.sso_role_arn`, which must be set when it is true.
+            Default: false.
+        aws.iam.sso_role_arn:
+          type: string
+          description: |
+            AWS only. ARN of the SSO role your team connects to the cluster with, when `aws.iam.enable_sso` is true. Don't put credentials in it.
+            Default: empty.
         aws.eks.ec2.metadata_imds:
           type: string
           enum:
@@ -25244,6 +25309,32 @@ components:
             replicas can end up on one node or in one zone. Applied on the next cluster deploy, which
             restarts the Karpenter controller.
             Not available on catalog-managed clusters: the key is not returned and is not kept if sent.
+        aws.eks.encrypt_secrets_kms_key_arn:
+          type: string
+          description: |
+            AWS only. ARN of your AWS KMS key, `arn:aws:kms:<region>:<account-id>:key/<key-id>`, that encrypts the cluster's Kubernetes secrets. Don't put credentials in it.
+            Once set, it can't be removed: going back needs a new cluster.
+            Default: empty, no encryption with your own key.
+        aws.eks.enable_pod_identity_addon:
+          type: boolean
+          description: |
+            AWS EKS only. Turns on the EKS Pod Identity add-on, so pods can get AWS permissions through EKS Pod Identity.
+            Default: false.
+        aws.ecr.enable_pull_through_cache:
+          type: boolean
+          description: |
+            AWS EKS with Karpenter only. Caches the public ECR images of the Qovery-managed infrastructure components in the private ECR registry of the cluster's AWS account and region, so nodes pull less through the NAT gateway.
+            On a VPC managed by Qovery, the cluster must use NAT gateways.
+            Default: false.
+        aws.eks.node_iam_policy_arns:
+          type: array
+          description: |
+            AWS EKS only. Customer-managed IAM policies attached to the Qovery-managed EKS worker and Karpenter node roles, each listed once as an ARN: `arn:<aws-partition>:iam::<account-id>:policy/<name>`.
+            Qovery manages the attachments across cluster updates; you create and manage the policies in your AWS account. Nodes using either role get their permissions, and so do pods that use the node's role: scope each policy to what those nodes need.
+            Don't put credentials in it.
+            Default: an empty list.
+          items:
+            type: string
         pleco.resources_ttl:
           type: integer
           deprecated: true
@@ -25261,6 +25352,82 @@ components:
         nginx.memory.limit_in_mib:
           type: integer
           description: memory limit in MiB
+        k8s.use_api_gateway:
+          type: boolean
+          description: |
+            Sends the cluster's traffic through Envoy Gateway (Gateway API) instead of the NGINX ingress controller. Requires `k8s.deploy_api_gateway` set to true.
+            Turning it on can cause 30 seconds to 3 minutes of downtime on custom domains while DNS propagates. New services are then exposed through Envoy Gateway; NGINX stays deployed, but routes nothing.
+            Default: false; Qovery sets it to true when it creates a cluster.
+        k8s.deploy_api_gateway:
+          type: boolean
+          description: |
+            Deploys Envoy Gateway (Gateway API) on the cluster next to the NGINX ingress controller: both run, and services also get a URL served by Envoy Gateway.
+            Default: false; Qovery sets it to true when it creates a cluster.
+        k8s.remove_nginx:
+          type: boolean
+          description: |
+            Uninstalls the NGINX ingress controller, once all the traffic goes through Envoy Gateway.
+            Default: false; Qovery sets it to true when it creates a cluster.
+        k8s.gateway.load_balancer_ip_allocation_ids:
+          type: array
+          description: |
+            Static public IPs that you own, for the load balancer of the cluster's Envoy Gateway. Qovery maps them to the cloud provider's Kubernetes Service annotations. Each value is non-empty and listed once:
+              * AWS EKS: up to 3 Elastic IP allocation IDs (`eipalloc-...`)
+              * GCP GKE: up to 2 address resource names, for single or dual stack
+              * Azure AKS: up to 2 IP addresses without a prefix length, one IPv4 and one IPv6
+              * Scaleway Kapsule: up to 2 IP IDs (UUIDs)
+            Refused on other cluster kinds. Changing it can recreate the Service and the cloud load balancer before the new IPs are used: plan a maintenance window, for tens of seconds to a few minutes of downtime.
+            Don't put credentials in it.
+            Default: an empty list.
+          items:
+            type: string
+        envoy.hpa.cpu_average_utilization_percentage_threshold:
+          type: number
+          nullable: true
+          description: |
+            Average CPU use of the Envoy proxies that serve the cluster's traffic above which the horizontal pod autoscaler adds proxies. A fraction from 0.0 to 1.0: 0.8 means 80 %.
+            Default: null, not set.
+        envoy.hpa.memory_average_utilization_percentage_threshold:
+          type: number
+          nullable: true
+          description: |
+            Average memory use of the Envoy proxies that serve the cluster's traffic above which the horizontal pod autoscaler adds proxies. A fraction from 0.0 to 1.0: 0.8 means 80 %.
+            Default: null, not set.
+        envoy.hpa.min_number_instances:
+          type: integer
+          description: |
+            Minimum number of Envoy proxies that serve the cluster's traffic, even when traffic is low. At least 1, and at most `envoy.hpa.max_number_instances`. For example 2, so that one can fail, or 3, one per zone on 3 zones.
+            Default: 2; Qovery sets it to 1 when it creates a non-production cluster.
+        envoy.hpa.max_number_instances:
+          type: integer
+          description: |
+            Maximum number of Envoy proxies that serve the cluster's traffic, even at peak. At least 1, and at least `envoy.hpa.min_number_instances`.
+            Default: 25.
+        envoy.gateway_controller.replicas:
+          type: integer
+          description: |
+            Number of replicas of the Envoy Gateway controller, which carries the gateway's configuration, not your traffic. At least 1.
+            Default: 2; Qovery sets it to 1 when it creates a non-production cluster.
+        envoy.vcpu.request_in_milli_cpu:
+          type: integer
+          description: |
+            CPU request, in millicores, of each Envoy Gateway controller pod, which carries the gateway's configuration, not your traffic. Not negative, at most `envoy.vcpu.limit_in_milli_cpu`, and at least 500 on GKE.
+            Default: 250; Qovery sets it to 500 when it creates a GKE cluster.
+        envoy.vcpu.limit_in_milli_cpu:
+          type: integer
+          description: |
+            CPU limit, in millicores, of each Envoy Gateway controller pod, which carries the gateway's configuration, not your traffic. At least `envoy.vcpu.request_in_milli_cpu`.
+            Default: 250; Qovery sets it to 500 when it creates a GKE cluster.
+        envoy.memory.request_in_mib:
+          type: integer
+          description: |
+            Memory request, in MiB, of each Envoy Gateway controller pod, which carries the gateway's configuration, not your traffic. Not negative, and at most `envoy.memory.limit_in_mib`.
+            Default: 768.
+        envoy.memory.limit_in_mib:
+          type: integer
+          description: |
+            Memory limit, in MiB, of each Envoy Gateway controller pod, which carries the gateway's configuration, not your traffic. At least `envoy.memory.request_in_mib`.
+            Default: 768.
         envoy.gateway_api.http_request_timeout_seconds:
           type: integer
           nullable: true
@@ -25271,6 +25438,20 @@ components:
           nullable: true
           minimum: 0
           description: Sets the default idle connection timeout (in seconds) applied to Gateway API routes when the service does not override it.
+        envoy.gateway_api.http_stream_idle_timeout_seconds:
+          type: integer
+          nullable: true
+          description: |
+            Stream idle timeout, in seconds, of the cluster's Envoy Gateway (Envoy `stream_idle_timeout`): a stream, such as a WebSocket or live updates, is closed when no data goes through it for this long. Not negative.
+            After a change, redeploy the cluster's services to apply it.
+            Default: null: Qovery sets none, and Envoy Gateway's default applies.
+        envoy.gateway_api.http_max_stream_duration_seconds:
+          type: integer
+          nullable: true
+          description: |
+            Default maximum stream duration, in seconds, applied to Gateway API routes when the service does not override it with `network.gateway_api.http_max_stream_duration_seconds` (Envoy `max_stream_duration`): a stream is closed after this long, even when it is in use. Not negative.
+            After a change, redeploy the cluster's services to apply it.
+            Default: null: Qovery sets none, and Envoy Gateway's default applies.
         envoy.gateway_api.retry.num_retries:
           type: integer
           nullable: true
@@ -25302,6 +25483,65 @@ components:
             Only on managed AWS, GCP, Scaleway and Azure clusters with `k8s.deploy_api_gateway` set to true.
             Not available on catalog-managed clusters: the key is not returned and is not kept if sent.
             The total request header size limit (60 KiB) still applies.
+        envoy.gateway_api.path.disable_merge_slashes:
+          type: boolean
+          description: |
+            When true, the cluster's Envoy Gateway keeps repeated slashes in request paths, such as `//`, instead of merging them into one.
+            Default: false.
+        envoy.gateway_api.path.escaped_slashes_action:
+          type: string
+          description: |
+            What the cluster's Envoy Gateway does with escaped slashes and backslashes in request paths (`%2F`, `%2f`, `%5C`, `%5c`), for example `/files/a%2Fb`. One of:
+              * `KeepUnchanged`: the service receives `/files/a%2Fb`, for apps that rely on encoded slashes
+              * `UnescapeAndForward`: the service receives `/files/a/b`, with no redirect
+              * `UnescapeAndRedirect`: the visitor is redirected to `/files/a/b`
+              * `RejectRequest`: the gateway refuses the request with an error
+            Default: `UnescapeAndRedirect`.
+        envoy.client_ip_detection.x_forwarded_for.number_trusted_hops:
+          type: integer
+          nullable: true
+          description: |
+            Number of proxies in front of the cluster's Envoy Gateway, such as a CDN or a firewall, trusted in the `X-Forwarded-For` header, so services see the visitor's IP: for example 1 behind a CDN, 2 behind a CDN and a firewall. Not negative.
+            Can't be set together with `envoy.client_ip_detection.x_forwarded_for.trusted_cidrs`: set only one of them.
+            Default: null, no proxy in front.
+        envoy.client_ip_detection.x_forwarded_for.trusted_cidrs:
+          type: array
+          description: |
+            IP ranges, IPv4 or IPv6 in CIDR notation, of the proxies in front of the cluster's Envoy Gateway, used to find the visitor's IP in the `X-Forwarded-For` header.
+            Can't be set together with `envoy.client_ip_detection.x_forwarded_for.number_trusted_hops`: set only one of them.
+            Default: an empty list.
+          items:
+            type: string
+        envoy.client_validation.ca_certificates:
+          type: array
+          description: |
+            CA certificates that client certificates must be signed by to connect to the cluster's shared Envoy Gateway listener (mTLS), for example for a CDN's authenticated origin pulls. Qovery keeps each one in a Kubernetes Secret of the `qovery` namespace. Each name is used once.
+            An entry holds CA certificates only: never put a private key in it.
+            Default: an empty list.
+          items:
+            $ref: '#/components/schemas/EnvoyClientValidationCaCertificate'
+        envoy.log_format:
+          type: string
+          nullable: true
+          description: |
+            Format of the cluster's Envoy Gateway access logs: a JSON object, sent as a string, of Envoy command operators. Keep these two fields, or Qovery can't tie the logs to services and environments:
+              * `"qovery_com_associated_service_id": "%DYNAMIC_METADATA(envoy.lb:qovery_com_associated_service_id)%"`
+              * `"qovery_com_environment_id": "%DYNAMIC_METADATA(envoy.lb:qovery_com_environment_id)%"`
+            Don't put credentials in it.
+            Default: null, not set.
+        envoy.custom_http_errors:
+          type: array
+          nullable: true
+          description: |
+            HTTP status codes, from 100 to 599, for which the cluster's Envoy Gateway serves its own built-in error page instead of the service's answer.
+            Default: null, not set.
+          items:
+            type: integer
+        envoy.enable_compression:
+          type: boolean
+          description: |
+            Compresses HTTP responses in the cluster's Envoy Gateway, to cut bandwidth.
+            Default: true.
         envoy.enable_post_quantum_key_exchange:
           type: boolean
           default: false
@@ -25311,6 +25551,31 @@ components:
             Applies on cluster deploy; environments whose services have several custom domains, a wildcard domain, or more than one public HTTP/gRPC port, with a Qovery-generated certificate, need a redeploy.
             Changing it makes long-lived connections (WebSocket, gRPC, SSE) on the affected listeners reconnect once.
             Not available on catalog-managed clusters: the key is not returned and is not kept if sent.
+        envoy.default_backend.enable:
+          type: boolean
+          description: |
+            Turns on the default backend of the cluster's Envoy Gateway, which serves a page to requests that match no route: a generic error page, or your own with `envoy.default_backend.image` and `envoy.default_backend.tag`.
+            Default: false.
+        envoy.default_backend.image:
+          type: string
+          nullable: true
+          description: |
+            Container image of the Envoy Gateway default backend (`envoy.default_backend.enable`), to serve your own page to requests that match no route. Don't put credentials in it.
+            Default: null, not set.
+        envoy.default_backend.tag:
+          type: string
+          nullable: true
+          description: |
+            Tag of the image `envoy.default_backend.image`. Don't put credentials in it.
+            Default: null, not set.
+        envoy.custom_certificate:
+          allOf:
+            - $ref: '#/components/schemas/EnvoyCustomCertificate'
+          nullable: true
+          description: |
+            Your own TLS certificate, PEM encoded, that the cluster's Envoy Gateway serves HTTPS traffic with, instead of a Let's Encrypt one. Its `tls_key` is a secret.
+            Changing it after the cluster's first deploy needs a manual intervention and causes downtime: contact Qovery support first.
+            Default: null, a Let's Encrypt certificate.
         envoy.proxy.vcpu.request_in_milli_cpu:
           type: integer
           nullable: true
@@ -25354,6 +25619,113 @@ components:
         nginx.hpa.max_number_instances:
           type: integer
           description: hpa maximum number of instances
+        nginx.controller.enable_client_ip:
+          type: boolean
+          description: |
+            NGINX ingress controller: turns on the `ngx_http_realip_module` module, to get the real client IP address.
+            Default: false.
+        nginx.controller.use_forwarded_headers:
+          type: boolean
+          description: |
+            NGINX ingress controller: passes the incoming `X-Forwarded-For` header upstream (NGINX `use-forwarded-headers`).
+            Default: false.
+        nginx.controller.compute_full_forwarded_for:
+          type: boolean
+          description: |
+            NGINX ingress controller: appends the remote address to the `X-Forwarded-For` header instead of replacing it (NGINX `compute-full-forwarded-for`).
+            Default: false.
+        nginx.controller.log_format_upstream:
+          type: string
+          nullable: true
+          description: |
+            NGINX ingress controller: access log format (NGINX `log-format-upstream`). Don't put credentials in it.
+            Default: null, not set.
+        nginx.controller.log_format_escaping:
+          type: string
+          description: |
+            NGINX ingress controller: escaping of the access log format (NGINX `log-format-escaping`), one of `Default`, `None` or `JSON`.
+            Default: `Default`.
+        nginx.controller.http_snippet:
+          type: string
+          nullable: true
+          description: |
+            NGINX ingress controller: configuration added at `http` level (NGINX `http-snippet`), for every service of the cluster, for example rate limiting. Don't put credentials in it.
+            Default: null, not set.
+        nginx.controller.server_snippet:
+          type: string
+          nullable: true
+          description: |
+            NGINX ingress controller: configuration added at `server` level (NGINX `server-snippet`). Don't put credentials in it.
+            Default: null, not set.
+        nginx.controller.limit_request_status_code:
+          type: integer
+          nullable: true
+          description: |
+            NGINX ingress controller: HTTP status code, from 100 to 599, answered to requests over a rate limit (NGINX `limit-req-status-code`), commonly 429 (Too Many Requests).
+            Default: null, not set.
+        nginx.controller.custom_http_errors:
+          type: string
+          nullable: true
+          description: |
+            NGINX ingress controller: HTTP status codes for which NGINX serves its own error pages (NGINX `custom-http-errors`), comma-separated in one text, for example `"404,503"`.
+            Default: null, not set.
+        nginx.controller.enable_compression:
+          type: boolean
+          description: |
+            NGINX ingress controller: compresses HTTP responses with Brotli. When false, responses are not compressed, which uses more bandwidth and less CPU.
+            Default: true.
+        nginx.default_backend.enabled:
+          type: boolean
+          nullable: true
+          description: |
+            NGINX ingress controller: turns on its default backend. Without your own image (`nginx.default_backend.image_repository` and `nginx.default_backend.image_tag`), the cluster needs nodes with the amd64 architecture.
+            Default: null, not set.
+        nginx.default_backend.image_repository:
+          type: string
+          nullable: true
+          description: |
+            NGINX ingress controller: image repository of its default backend. Don't put credentials in it.
+            Default: null, not set.
+        nginx.default_backend.image_tag:
+          type: string
+          nullable: true
+          description: |
+            NGINX ingress controller: image tag of its default backend. Don't put credentials in it.
+            Default: null, not set.
+        scaleway.enable_private_network_migration:
+          type: boolean
+          description: |
+            Scaleway only. When true, the cluster's next deploy gives it a Scaleway private network, also when it was created without one.
+            Default: false.
+        allow_service_ram_overcommit:
+          type: boolean
+          description: |
+            Lets the cluster's services set a memory limit above their memory request, with the service setting `resources.override.limit.ram_in_mib`, so their pods can use spare memory on their node.
+            A pod over its memory limit is killed (OOM), and a node can become unstable when several pods go over their requests at once.
+            Default: false.
+        allow_service_cpu_overcommit:
+          type: boolean
+          description: |
+            Lets the cluster's services set a CPU limit above their CPU request, or no CPU limit with -1, with the service setting `resources.override.limit.cpu_in_milli`, so their pods can use spare CPU on their node.
+            Under pressure, this can throttle the CPU and make latency unpredictable.
+            Default: false.
+        gcp.vpc.enable_flow_logs:
+          type: boolean
+          description: |
+            GCP only. Turns on flow logs on each subnetwork of the cluster's VPC, which record the traffic going in and out of it.
+            Default: false.
+        gcp.vpc.flow_logs_sampling:
+          type: number
+          description: |
+            GCP only. Share of the traffic the VPC flow logs record (`gcp.vpc.enable_flow_logs`). A fraction from 0.0 to 1.0: 0.8 means 80 %, 0 records nothing, 1 records everything.
+            Default: 0.0.
+        gcp.gke.authenticator_security_group:
+          type: string
+          nullable: true
+          description: |
+            GCP GKE only. The Google group, `gke-security-groups@<your-domain>`, whose members can be given access to the cluster with Kubernetes roles. Don't put credentials in it.
+            When null or empty: if Qovery had set a group on the deployed cluster, it turns the group off; otherwise it leaves the cluster's group as it is.
+            Default: null.
         storageclass.fast_ssd:
           type: string
           description: storage class name to use to provision pvc
@@ -25385,6 +25757,22 @@ components:
             Only managed AWS EKS clusters, not catalog-managed, on Kubernetes 1.30 or later use it: other clusters ignore it and stay on the relay.
             Laptops must reach the cluster's API endpoint: see `qovery.static_ip_mode` and `k8s.api.allowed_public_access_cidrs`.
             When false or absent, `POST /service/{serviceId}/podAccessCredential` answers 409 with reason `setting_off` (`flag_off` first, when the organization doesn't have direct pod access), and every shell and port-forward goes through the relay.
+        object_storage.enable_logging:
+          type: boolean
+          description: |
+            AWS, GCP and Azure only. Logs the access to the cluster's buckets into a `<bucket>-log` bucket.
+            Default: false.
+        dns.coredns.extra_config:
+          type: string
+          nullable: true
+          description: |
+            AWS, Scaleway and Azure only. Configuration appended to the cluster's CoreDNS Corefile, to change how names are resolved inside the cluster, for example to forward some domains to your own DNS servers. Don't put credentials in it.
+            Default: null, not set.
+        aws.metrics_server.replicas:
+          type: integer
+          description: |
+            AWS only. Number of replicas of the metrics server, which autoscaling depends on. At least 1; 2 or more on a production cluster, for high availability.
+            Default: 1.
         network.isolation.new_environments_isolated:
           type: boolean
           default: false
@@ -25432,6 +25820,36 @@ components:
             On other providers, and on a cluster in your own VPC, Qovery doesn't know every range the cluster uses: don't list a range that holds the cluster's nodes, pods or services. On AWS, the engine checks the VPC overlap again, and an isolated deploy fails on an entry it refuses.
           items:
             type: string
+    EnvoyCustomCertificate:
+      type: object
+      description: A TLS certificate and its private key, that the cluster's Envoy Gateway serves HTTPS traffic with.
+      required:
+        - tls_crt
+        - tls_key
+      properties:
+        tls_crt:
+          type: string
+          description: The certificate chain, PEM encoded.
+        tls_key:
+          type: string
+          format: password
+          description: |
+            The certificate's private key, PEM encoded. A secret: never log it or show it.
+            A 409 of the advanced settings PATCH shows it as its `sha256:` fingerprint. In the PATCH's `expected`, it can be the private key or that fingerprint; in its `changes`, only the private key: a fingerprint is refused.
+    EnvoyClientValidationCaCertificate:
+      type: object
+      description: A CA certificate the cluster's Envoy Gateway validates client certificates with. It never holds a private key.
+      required:
+        - name
+        - ca_crt
+      properties:
+        name:
+          type: string
+          description: |
+            Name of the certificate, used once in the list. A Kubernetes DNS-1123 label of at most 39 characters: lowercase letters, digits and `-`, starting and ending with a letter or a digit. Qovery prefixes it with `envoy-client-validation-` to name its Kubernetes Secret.
+        ca_crt:
+          type: string
+          description: The CA certificate, or a bundle of them, PEM encoded. Never a private key.
     Commit:
       type: object
       nullable: true
