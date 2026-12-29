@@ -5493,10 +5493,12 @@ paths:
       description: |
         allows to upgrade a cluster to next available kubernetes version
 
-        On an on-premise cluster of an organization where Kubernetes upgrades from Qovery are enabled,
-        this call upgrades RKE2 clusters only, when `GET /cluster/{clusterId}/kubernetesUpgradeStatus`
-        says `available`, to its `next_version`. Otherwise it answers 400 with that endpoint's
-        `reason_message`. On such a cluster:
+        On an on-premise cluster attached to the Qovery Operator (`is_catalog_managed` true), in an
+        organization where Kubernetes upgrades from Qovery are enabled, this call upgrades RKE2
+        clusters only, when `GET /cluster/{clusterId}/kubernetesUpgradeStatus` says `available`, to
+        its `next_version`. Otherwise it answers 400 with that endpoint's `reason_message`. Every other
+        cluster, an on-premise one with `is_catalog_managed` false included, keeps the behaviour
+        above. On a cluster the new behaviour covers:
         * Before each run that upgrades a node, Qovery takes an etcd snapshot to the customer's own S3
           bucket, the one set with etcd-s3 in the cluster's RKE2 configuration, and refuses to start
           when it can't prove the snapshot is there. Qovery never holds the bucket's credentials.
@@ -24911,8 +24913,8 @@ components:
           type: string
           nullable: true
           description: >-
-            A message for people: what stopped the upgrade and what to do. Null when `stop_reason` is
-            null.
+            A message for people, Qovery's own text: what stopped the upgrade and what to do. Never a
+            pod or Job log, or an error text from RKE2. Null when `stop_reason` is null.
           example: >-
             Qovery lost contact with the upgrade run. Some nodes may have changed. Resume to check every
             node and go on.
@@ -24935,8 +24937,11 @@ components:
         can_resume:
           type: boolean
           description: >-
-            True when `POST /cluster/{clusterId}/upgrade` resumes this upgrade, to its own
-            `target_version`: the upgrade is stopped or paused, or Qovery lost contact with its run.
+            True when the upgrade can be resumed: it is stopped or paused, or Qovery lost contact with
+            its run. `POST /cluster/{clusterId}/upgrade` then resumes it to its own `target_version`,
+            when `available` is true. False once the upgrade is closed: it succeeded, or it is
+            `STOPPED_BEFORE_NODES` with every node still on `source_version` (`ENGINE_TOO_OLD`
+            included). The same call then starts a new upgrade.
         auto_continues:
           type: integer
           minimum: 0
