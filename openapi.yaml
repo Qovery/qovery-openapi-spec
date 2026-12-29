@@ -2351,7 +2351,28 @@ paths:
           $ref: '#/components/responses/404'
     put:
       summary: Edit advanced settings
-      description: Edit advanced settings by returning table of advanced settings.
+      description: |
+        Edit advanced settings by returning table of advanced settings.
+
+        A key of the body that names no cluster setting is ignored, and the 200 lists it in
+        `warnings`. An old name of a setting is read into that setting, with no warning. The
+        `warnings` of an answer sent back as a body is ignored.
+
+        A 400 saves nothing. Its `detail` is the first problem the checks found, worded as before
+        `errors` existed. The codes in its `errors`:
+        * `INVALID_TYPE`: the value doesn't read as the key's type, such as a text for an object or a
+          negative number for a key of 0 or more, or is `null` for a key that can't be null. A number
+          or boolean key reads `null` as 0 or false, refused only when that changes the stored value.
+          `key` is the setting's name, also when the body used an old one.
+        * `INVALID_VALUE`: a check of the settings refused the value.
+
+        On a cluster the platform catalog manages (`is_catalog_managed`), only the few keys left to
+        edit are saved: the others keep their stored value, with no warning. An error about a
+        setting outside the few left to edit has `key` set to `""` and a message that doesn't name
+        it, and `related_keys` lists only settings left to edit.
+
+        A body that isn't a JSON object, or a refusal outside the settings checks, gets a 400
+        without `errors`.
       operationId: editClusterAdvancedSettings
       parameters:
         - $ref: '#/components/parameters/organizationId'
@@ -2377,7 +2398,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ClusterAdvancedSettings'
         '400':
-          $ref: '#/components/responses/400'
+          $ref: '#/components/responses/AdvancedSettingsRefused'
         '401':
           $ref: '#/components/responses/401'
         '403':
@@ -10967,7 +10988,22 @@ paths:
           $ref: '#/components/responses/404'
     put:
       summary: Edit advanced settings
-      description: Edit advanced settings by returning table of advanced settings.
+      description: |
+        Edit advanced settings by returning table of advanced settings.
+
+        A key of the body that names no application setting is ignored, and the 200 lists it in
+        `warnings`. The `warnings` of an answer sent back as a body is ignored.
+
+        A 400 saves nothing. Its `detail` is the first problem the checks found, worded as before
+        `errors` existed. The codes in its `errors`:
+        * `INVALID_TYPE`: the value doesn't read as the key's type, such as a text for an object or a
+          negative number for a key of 0 or more, or is `null` for a key that can't be null. A number
+          or boolean key reads `null` as 0 or false, refused only when that changes the stored value.
+        * `INVALID_VALUE`: a check of the settings, those of the `build.*` keys included, refused
+          the value. When saving the build settings fails after the checks, `key` is `""`.
+
+        A body that isn't a JSON object, or a refusal outside the settings checks, gets a 400
+        without `errors`.
       operationId: editAdvancedSettings
       parameters:
         - $ref: '#/components/parameters/applicationId'
@@ -10992,7 +11028,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApplicationAdvancedSettings'
         '400':
-          $ref: '#/components/responses/400'
+          $ref: '#/components/responses/AdvancedSettingsRefused'
         '401':
           $ref: '#/components/responses/401'
         '403':
@@ -11287,7 +11323,21 @@ paths:
           $ref: '#/components/responses/404'
     put:
       summary: Edit advanced settings
-      description: Edit advanced settings by returning table of advanced settings.
+      description: |
+        Edit advanced settings by returning table of advanced settings.
+
+        A key of the body that names no container setting is ignored, and the 200 lists it in
+        `warnings`. The `warnings` of an answer sent back as a body is ignored.
+
+        A 400 saves nothing. Its `detail` is the first problem the checks found, worded as before
+        `errors` existed. The codes in its `errors`:
+        * `INVALID_TYPE`: the value doesn't read as the key's type, such as a text for an object or a
+          negative number for a key of 0 or more, or is `null` for a key that can't be null. A number
+          or boolean key reads `null` as 0 or false, refused only when that changes the stored value.
+        * `INVALID_VALUE`: a check of the settings refused the value.
+
+        A body that isn't a JSON object, or a refusal outside the settings checks, gets a 400
+        without `errors`.
       operationId: editContainerAdvancedSettings
       parameters:
         - $ref: '#/components/parameters/containerId'
@@ -11312,7 +11362,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ContainerAdvancedSettings'
         '400':
-          $ref: '#/components/responses/400'
+          $ref: '#/components/responses/AdvancedSettingsRefused'
         '401':
           $ref: '#/components/responses/401'
         '403':
@@ -12999,7 +13049,21 @@ paths:
           $ref: '#/components/responses/404'
     put:
       summary: Edit advanced settings
-      description: Edit advanced settings by returning table of advanced settings.
+      description: |
+        Edit advanced settings by returning table of advanced settings.
+
+        A key of the body that names no Helm service setting is ignored, and the 200 lists it in
+        `warnings`. The `warnings` of an answer sent back as a body is ignored.
+
+        A 400 saves nothing. Its `detail` is the first problem the checks found, worded as before
+        `errors` existed. The codes in its `errors`:
+        * `INVALID_TYPE`: the value doesn't read as the key's type, such as a text for an object or a
+          negative number for a key of 0 or more, or is `null` for a key that can't be null. A number
+          or boolean key reads `null` as 0 or false, refused only when that changes the stored value.
+        * `INVALID_VALUE`: a check of the settings refused the value.
+
+        A body that isn't a JSON object, or a refusal outside the settings checks, gets a 400
+        without `errors`.
       operationId: editHelmAdvancedSettings
       parameters:
         - $ref: '#/components/parameters/helmId'
@@ -13024,7 +13088,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HelmAdvancedSettings'
         '400':
-          $ref: '#/components/responses/400'
+          $ref: '#/components/responses/AdvancedSettingsRefused'
         '401':
           $ref: '#/components/responses/401'
         '403':
@@ -13959,7 +14023,22 @@ paths:
           $ref: '#/components/responses/404'
     put:
       summary: Edit advanced settings
-      description: Edit advanced settings by returning table of advanced settings.
+      description: |
+        Edit advanced settings by returning table of advanced settings.
+
+        A key of the body that names no job setting is ignored, and the 200 lists it in
+        `warnings`. The `warnings` of an answer sent back as a body is ignored.
+
+        A 400 saves nothing. Its `detail` is the first problem the checks found, worded as before
+        `errors` existed. The codes in its `errors`:
+        * `INVALID_TYPE`: the value doesn't read as the key's type, such as a text for an object or a
+          negative number for a key of 0 or more, or is `null` for a key that can't be null. A number
+          or boolean key reads `null` as 0 or false, refused only when that changes the stored value.
+        * `INVALID_VALUE`: a check of the settings, those of the `build.*` keys included, refused
+          the value. When saving the build settings fails after the checks, `key` is `""`.
+
+        A body that isn't a JSON object, or a refusal outside the settings checks, gets a 400
+        without `errors`.
       operationId: editJobAdvancedSettings
       parameters:
         - $ref: '#/components/parameters/jobId'
@@ -13984,7 +14063,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/JobAdvancedSettings'
         '400':
-          $ref: '#/components/responses/400'
+          $ref: '#/components/responses/AdvancedSettingsRefused'
         '401':
           $ref: '#/components/responses/401'
         '403':
@@ -17221,6 +17300,20 @@ paths:
         required: true
     put:
       summary: Edit Advanced settings
+      description: |
+        A key of the body that names no Terraform service setting is ignored, and the 200 lists it in
+        `warnings`. The `warnings` of an answer sent back as a body is ignored.
+
+        A 400 saves nothing. Its `detail` is the first problem the checks found, worded as before
+        `errors` existed. The codes in its `errors`:
+        * `INVALID_TYPE`: the value doesn't read as the key's type, such as a text for an object or a
+          negative number for a key of 0 or more, or is `null` for a key that can't be null. A number
+          or boolean key reads `null` as 0 or false, refused only when that changes the stored value.
+        * `INVALID_VALUE`: a check of the settings, those of the `build.*` keys included, refused
+          the value. When saving the build settings fails after the checks, `key` is `""`.
+
+        A body that isn't a JSON object, or a refusal outside the settings checks, gets a 400
+        without `errors`.
       tags:
         - Terraform Configuration
       operationId: editTerraformAdvancedSettings
@@ -17245,7 +17338,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TerraformAdvancedSettings'
         '400':
-          $ref: '#/components/responses/400'
+          $ref: '#/components/responses/AdvancedSettingsRefused'
         '401':
           $ref: '#/components/responses/401'
         '403':
@@ -22005,6 +22098,15 @@ components:
     ApplicationAdvancedSettings:
       type: object
       properties:
+        warnings:
+          type: array
+          readOnly: true
+          description: >-
+            The keys of a PUT body that name no setting, which the save ignored. Sent only in the 200
+            of a PUT that ignored keys: absent everywhere else. The API ignores it in a request body,
+            so an answer can be sent back as it is.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingsWarning'
         deployment.custom_domain_check_enabled:
           type: boolean
           description: disable custom domain check when deploying an application
@@ -25327,6 +25429,15 @@ components:
     ClusterAdvancedSettings:
       type: object
       properties:
+        warnings:
+          type: array
+          readOnly: true
+          description: >-
+            The keys of a PUT body that name no setting, which the save ignored. Sent only in the 200
+            of a PUT that ignored keys: absent everywhere else. The API ignores it in a request body,
+            so an answer can be sent back as it is.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingsWarning'
         aws.cloudwatch.eks_logs_retention_days:
           type: integer
           description: Set the number of retention days for EKS Cloudwatch logs
@@ -25869,6 +25980,15 @@ components:
     ContainerAdvancedSettings:
       type: object
       properties:
+        warnings:
+          type: array
+          readOnly: true
+          description: >-
+            The keys of a PUT body that name no setting, which the save ignored. Sent only in the 200
+            of a PUT that ignored keys: absent everywhere else. The API ignores it in a request body,
+            so an answer can be sent back as it is.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingsWarning'
         deployment.custom_domain_check_enabled:
           type: boolean
           description: disable custom domain check when deploying an application
@@ -32084,6 +32204,15 @@ components:
     JobAdvancedSettings:
       type: object
       properties:
+        warnings:
+          type: array
+          readOnly: true
+          description: >-
+            The keys of a PUT body that name no setting, which the save ignored. Sent only in the 200
+            of a PUT that ignored keys: absent everywhere else. The API ignores it in a request body,
+            so an answer can be sent back as it is.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingsWarning'
         build.timeout_max_sec:
           type: integer
           description: define the max timeout for the build
@@ -32564,6 +32693,15 @@ components:
     HelmAdvancedSettings:
       type: object
       properties:
+        warnings:
+          type: array
+          readOnly: true
+          description: >-
+            The keys of a PUT body that name no setting, which the save ignored. Sent only in the 200
+            of a PUT that ignored keys: absent everywhere else. The API ignores it in a request body,
+            so an answer can be sent back as it is.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingsWarning'
         deployment.custom_domain_check_enabled:
           type: boolean
           description: disable custom domain check when deploying a helm
@@ -33483,6 +33621,22 @@ components:
             fail the same check, so leaving the key out of the request doesn't fix it. More values
             can appear.
           example: request
+    AdvancedSettingsWarning:
+      type: object
+      description: A key of an advanced settings PUT body that the save ignored, and why.
+      required:
+        - key
+      properties:
+        key:
+          type: string
+          description: >-
+            The key as the body sent it. It names no setting of the resource: the save ignored its
+            value.
+          example: network.ingress.proxy_body_size
+        message:
+          type: string
+          description: What happened to the key, in English, to show to the user who sent the request.
+          example: '''network.ingress.proxy_body_size'' is not an advanced setting. It was ignored.'
     AdvancedSettingsProblemResponse:
       type: object
       description: >-
@@ -39205,6 +39359,15 @@ components:
         id: vykzi46lkt2y1
       type: object
       properties:
+        warnings:
+          type: array
+          readOnly: true
+          description: >-
+            The keys of a PUT body that name no setting, which the save ignored. Sent only in the 200
+            of a PUT that ignored keys: absent everywhere else. The API ignores it in a request body,
+            so an answer can be sent back as it is.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingsWarning'
         build.timeout_max_sec:
           type: integer
           description: define the max timeout for the build
