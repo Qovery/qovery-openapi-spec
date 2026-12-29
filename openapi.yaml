@@ -21,6 +21,11 @@ tags:
   - name: Admin
   - name: ArgoCD
   - name: Agentic Workflows
+  - name: Advanced Settings
+    description: >-
+      What each cluster and service advanced setting is: its texts, its type, its limits and
+      choices, its default and where it applies. The same answer for every caller. A cluster's or a
+      service's own values are read and changed through that resource's advanced settings routes.
   - name: Application
   - name: Application Actions
   - name: Application Build Analysis
@@ -306,6 +311,9 @@ x-tagGroups:
   - name: Cluster
     tags:
       - Secret Manager Access
+  - name: Advanced Settings
+    tags:
+      - Advanced Settings
 servers:
   - url: 'https://api.qovery.com'
 paths:
@@ -9729,6 +9737,107 @@ paths:
           $ref: '#/components/responses/401'
         '403':
           $ref: '#/components/responses/403'
+  /v1/advancedSettings/cluster/definitions:
+    get:
+      summary: List the definitions of the cluster advanced settings
+      description: >-
+        Describe every cluster advanced setting, to show and explain it: its label and texts, its
+        category and topic, the field to draw (`kind`) and the value's shape (`stored_as`), the
+        limits and rules the API checks, its choices, its default and where it applies. It holds no
+        value of any cluster: read those with `getClusterAdvancedSettings`. Any authenticated caller
+        can call it, and every caller gets the same answer.
+
+
+        The answer changes only with a new version of the API. It carries an `ETag` and lets the
+        caller keep it for 5 minutes (`Cache-Control`). After that, send the ETag back in
+        `If-None-Match` to get a 304 with no body while the copy is still current. A 500 means this
+        version of the API can't serve the definitions; the other advanced settings routes keep
+        working.
+      operationId: getClusterAdvancedSettingsDefinitions
+      parameters:
+        - $ref: '#/components/parameters/advancedSettingsDefinitionsIfNoneMatch'
+      tags:
+        - Advanced Settings
+      responses:
+        '200':
+          description: The definition of every cluster advanced setting, in the order to show them
+          headers:
+            ETag:
+              $ref: '#/components/headers/AdvancedSettingsDefinitionsETag'
+            Cache-Control:
+              $ref: '#/components/headers/AdvancedSettingsDefinitionsCacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterAdvancedSettingsDefinitionsResponse'
+        '304':
+          description: >-
+            `If-None-Match` holds the current ETag, so the cached copy is still current. No body.
+            Generated clients surface this status as an error: check for a 304 there, or send no
+            `If-None-Match` to always get a 200.
+          headers:
+            ETag:
+              $ref: '#/components/headers/AdvancedSettingsDefinitionsETag'
+            Cache-Control:
+              $ref: '#/components/headers/AdvancedSettingsDefinitionsCacheControl'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+  /v1/advancedSettings/service/definitions:
+    get:
+      summary: List the definitions of the service advanced settings
+      description: >-
+        Describe every advanced setting of applications, containers, Helm charts, jobs and Terraform
+        services, to show and explain it: its label and texts, its category and topic, the field to
+        draw (`kind`) and the value's shape (`stored_as`), the limits and rules the API checks, its
+        choices, the service types that have it and their defaults, and the cluster setting it
+        inherits from. It holds no value of any service: read those with each service's advanced
+        settings route (`getAdvancedSettings` for an application, `getContainerAdvancedSettings`,
+        `getHelmAdvancedSettings`, `getJobAdvancedSettings`, `getTerraformAdvancedSettings`). Any
+        authenticated caller can call it, and every caller gets the same answer.
+
+
+        Read a service's default in `default_by_type`, under its type, never in `default` alone:
+        `default` is null when the types' defaults differ.
+
+
+        The answer changes only with a new version of the API. It carries an `ETag` and lets the
+        caller keep it for 5 minutes (`Cache-Control`). After that, send the ETag back in
+        `If-None-Match` to get a 304 with no body while the copy is still current. A 500 means this
+        version of the API can't serve the definitions; the other advanced settings routes keep
+        working.
+      operationId: getServiceAdvancedSettingsDefinitions
+      parameters:
+        - $ref: '#/components/parameters/advancedSettingsDefinitionsIfNoneMatch'
+      tags:
+        - Advanced Settings
+      responses:
+        '200':
+          description: The definition of every service advanced setting, in the order to show them
+          headers:
+            ETag:
+              $ref: '#/components/headers/AdvancedSettingsDefinitionsETag'
+            Cache-Control:
+              $ref: '#/components/headers/AdvancedSettingsDefinitionsCacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceAdvancedSettingsDefinitionsResponse'
+        '304':
+          description: >-
+            `If-None-Match` holds the current ETag, so the cached copy is still current. No body.
+            Generated clients surface this status as an error: check for a 304 there, or send no
+            `If-None-Match` to always get a 200.
+          headers:
+            ETag:
+              $ref: '#/components/headers/AdvancedSettingsDefinitionsETag'
+            Cache-Control:
+              $ref: '#/components/headers/AdvancedSettingsDefinitionsCacheControl'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
   '/application/{applicationId}':
     get:
       summary: Get application by ID
@@ -18522,6 +18631,17 @@ components:
       schema:
         type: string
         example: '"role-0193f1c2-6b1e-7c3a-9a4f-2d5e8b7c1a90-3"'
+    advancedSettingsDefinitionsIfNoneMatch:
+      name: If-None-Match
+      in: header
+      description: >-
+        The ETag of the caller's cached copy of the definitions. When it matches the current ETag,
+        the response is a 304 with no body. A weak tag (`W/` before the quotes), a comma-separated
+        list holding the ETag, and `*` match too.
+      required: false
+      schema:
+        type: string
+        example: '"6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"'
     deploymentRequestId:
       name: deploymentRequestId
       in: path
@@ -24379,6 +24499,595 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Cluster'
+    ClusterAdvancedSettingsDefinitionsResponse:
+      type: object
+      description: >-
+        What the API says about every cluster advanced setting: the categories and topics that
+        group them, the ready searches to offer, and one definition per setting.
+      properties:
+        categories:
+          type: array
+          description: The categories that group the settings, in the order to show them, each with its topics.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingCategory'
+        common_needs:
+          type: array
+          description: Ready searches to offer before people type, in the order to show them.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingCommonNeed'
+        settings:
+          type: array
+          description: One definition per cluster advanced setting, sorted by `position`.
+          items:
+            $ref: '#/components/schemas/ClusterAdvancedSettingDefinition'
+    ServiceAdvancedSettingsDefinitionsResponse:
+      type: object
+      description: >-
+        What the API says about every advanced setting of applications, containers, Helm charts,
+        jobs and Terraform services: the categories and topics that group them, the ready searches
+        to offer, and one definition per setting, which lists the service types that have it.
+      properties:
+        categories:
+          type: array
+          description: The categories that group the settings, in the order to show them, each with its topics.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingCategory'
+        common_needs:
+          type: array
+          description: Ready searches to offer before people type, in the order to show them.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingCommonNeed'
+        settings:
+          type: array
+          description: >-
+            One definition per service advanced setting, sorted by `position`. A key that several
+            service types have is listed once.
+          items:
+            $ref: '#/components/schemas/ServiceAdvancedSettingDefinition'
+    ClusterAdvancedSettingDefinition:
+      type: object
+      description: >-
+        One cluster advanced setting. Every field is always sent: texts are `""` when empty, lists
+        are `[]`, and the other fields are null when absent. A null `default` with `can_be_unset`
+        false means Qovery sets the value per cluster, as `when_unset` says.
+      required:
+        - key
+      properties:
+        key:
+          type: string
+          description: >-
+            The setting's key, as in the cluster's advanced settings (`getClusterAdvancedSettings`),
+            for example `envoy.gateway_api.http_request_timeout_seconds`.
+        label:
+          type: string
+          description: Short name to show, for example "Request timeout".
+        summary:
+          type: string
+          description: One or two sentences on what the setting does. Can be empty.
+        details:
+          type: string
+          description: The longer explanation, in plain text, with a blank line between paragraphs. Can be empty.
+        use_case:
+          type: string
+          description: When to change the setting. Can be empty.
+        category:
+          type: string
+          description: >-
+            The `id` of its category in `categories`. Today `traffic`, `security_and_access`,
+            `logs_and_audit`, `compute_and_cost` or `nginx_legacy`; more values can appear.
+        topic:
+          type: string
+          description: >-
+            The `id` of its topic, one of the `topics` of its category, for example
+            `timeouts_and_retries`; more values can appear.
+        position:
+          type: integer
+          description: Its place in the order to show the settings, from 1.
+        kind:
+          type: string
+          description: >-
+            The field to draw, which can differ from how the value is stored (`stored_as`). Today
+            `TOGGLE`, `CHOICE`, `MULTI_CHOICE`, `NUMBER`, `DURATION`, `PERCENT` (a fraction from 0
+            to 1: 0.8 is 80 %), `TEXT`, `LONG_TEXT`, `IP_LIST`, `TEXT_LIST`, `STATUS_CODES`,
+            `KEY_VALUE`, `COMMAND`, `CERTIFICATE` or `CERTIFICATE_LIST`; more values can appear. A
+            client that doesn't know a kind can draw the field from `stored_as`.
+        stored_as:
+          type: string
+          description: >-
+            The value's shape on the wire, as the advanced settings routes, the CLI and Terraform
+            send it. Today `BOOLEAN`, `BOOLEAN_TEXT` (a text holding one of the two
+            `boolean_texts`), `NUMBER`, `TEXT`, `TEXT_LIST`, `NUMBER_LIST`, `COMMA_TEXT` (one text
+            of comma-separated values), `MAP` (an object of texts), `OBJECT` or `OBJECT_LIST`; more
+            values can appear.
+        boolean_texts:
+          allOf:
+            - $ref: '#/components/schemas/AdvancedSettingBooleanTexts'
+          nullable: true
+          description: The two texts a `BOOLEAN_TEXT` setting holds. Null for any other `stored_as`.
+        unit:
+          type: string
+          nullable: true
+          description: >-
+            The unit of a number. Today `seconds`, `days`, `weeks`, `mCPU`, `MiB`, `GiB` or
+            `percent` (a whole number: 80 is 80 %); more values can appear. Null when the value has
+            no unit.
+        min:
+          type: number
+          nullable: true
+          description: >-
+            The smallest value the API accepts; on a list, for each entry. Null when the API checks
+            no minimum. It holds on every cluster kind the setting applies to, and one of them may
+            check a stricter one.
+        max:
+          type: number
+          nullable: true
+          description: >-
+            The largest value the API accepts; on a list, for each entry. Null when the API checks no
+            maximum. It holds on every cluster kind the setting applies to, and one of them may check
+            a stricter one.
+        max_items:
+          type: integer
+          nullable: true
+          description: The most entries a list setting accepts. Null when the API checks no limit.
+        pattern:
+          type: string
+          nullable: true
+          description: >-
+            The Java regular expression the API matches a non-empty value against; on a list, each
+            entry. Null when the API checks none.
+        default:
+          description: >-
+            The default value: a boolean, a number, a text, a list, an object or null. Null when the
+            setting is unset by default (`can_be_unset` true), or when Qovery sets the value per
+            cluster (`can_be_unset` false, see `when_unset`).
+        can_be_unset:
+          type: boolean
+          description: Whether the setting accepts null, which leaves it unset (see `when_unset`).
+        when_unset:
+          type: string
+          description: >-
+            What happens while the setting is null, or what Qovery picks when it sets the value per
+            cluster. Can be empty.
+        when_empty:
+          type: string
+          description: What an empty text or an empty list means. Can be empty.
+        when_zero:
+          type: string
+          description: What 0 means. Empty on every cluster setting today.
+        special_values:
+          type: array
+          description: Values with a meaning of their own, such as -1 for "No limit". Empty on every cluster setting today.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingSpecialValue'
+        choices:
+          type: array
+          description: >-
+            The values to offer, in the order to show them; on a list setting, each choice is one
+            entry. Unless `accepts_other_values` is true, the API accepts no other value. Empty when
+            the setting has no choices.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingChoice'
+        accepts_other_values:
+          type: boolean
+          description: True when `choices` are only suggestions, and other values are accepted too.
+        common_values:
+          type: array
+          description: Values people often pick, each with a short explanation, such as 60 for "One minute".
+          items:
+            $ref: '#/components/schemas/AdvancedSettingCommonValue'
+        most_chosen:
+          description: >-
+            The value most people pick, when it is known: a boolean, a number, a text, a list or an
+            object. Null when it is not known.
+        popular_rank:
+          type: integer
+          nullable: true
+          description: From 1 to 10 for the settings people change most, 1 being the most. Null for the others.
+        search_words:
+          type: array
+          description: Words and error codes people type to find the setting, such as `504` or `timeout`.
+          items:
+            type: string
+        requires:
+          type: array
+          description: >-
+            What other settings must hold while this one holds a value (on, set, not empty). The API
+            refuses a change that breaks it.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingRequirement'
+        conflicts_with:
+          type: array
+          description: >-
+            Keys of the cluster settings that can't be used at the same time as this one. The API
+            refuses a change that uses both.
+          items:
+            type: string
+        cloud_providers:
+          type: array
+          description: >-
+            The cloud providers the setting works on. Today `AWS`, `SCW`, `GCP` or `AZURE`; more
+            values can appear. Empty means every provider.
+          items:
+            type: string
+        cluster_kinds:
+          type: array
+          description: >-
+            The kinds of cluster the setting works on. Today `EKS`, `DOKS`, `SCW_KAPSULE`, `GKE`,
+            `AKS`, `EKS_SELF_MANAGED`, `SCW_SELF_MANAGED`, `GKE_SELF_MANAGED`, `AKS_SELF_MANAGED`,
+            `EKS_ANYWHERE` or `SELF_MANAGED`; more values can appear. Empty means every kind.
+          items:
+            type: string
+        impact:
+          type: array
+          description: What changing the setting causes, each with the sentence to show. Empty when it causes nothing to warn about.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingImpact'
+        locked:
+          allOf:
+            - $ref: '#/components/schemas/AdvancedSettingLock'
+          nullable: true
+          description: When the setting stops being editable, and why. Null when it can always be changed.
+        secret_fields:
+          type: array
+          description: >-
+            The fields of the value that hold a secret: a client masks them, and never shows or logs
+            them. Today only `tls_key`, on `envoy.custom_certificate`.
+          items:
+            type: string
+        docs_url:
+          type: string
+          nullable: true
+          description: A link to the setting's page on a Qovery documentation site. Null when there is none.
+        legacy:
+          type: boolean
+          description: True for a setting of the NGINX ingress, which Envoy Gateway replaces.
+    ServiceAdvancedSettingDefinition:
+      type: object
+      description: >-
+        One service advanced setting, the same on every service type of `service_types`. Every field
+        is always sent: texts are `""` when empty, lists are `[]`, maps are `{}`, and the other
+        fields are null when absent. Read a service's default in `default_by_type` under its type,
+        never in `default` alone. An empty `default_by_type` means Qovery sets the value per
+        cluster, as `when_unset` says.
+      required:
+        - key
+      properties:
+        key:
+          type: string
+          description: >-
+            The setting's key, as in the advanced settings of the services that have it, for example
+            `network.gateway_api.http_request_timeout_seconds`.
+        label:
+          type: string
+          description: Short name to show, for example "Request timeout".
+        summary:
+          type: string
+          description: One or two sentences on what the setting does. Can be empty.
+        details:
+          type: string
+          description: The longer explanation, in plain text, with a blank line between paragraphs. Can be empty.
+        use_case:
+          type: string
+          description: When to change the setting. Can be empty.
+        category:
+          type: string
+          description: >-
+            The `id` of its category in `categories`. Today `traffic`, `reliability`,
+            `resources_and_security`, `build` or `nginx_legacy`; more values can appear.
+        topic:
+          type: string
+          description: >-
+            The `id` of its topic, one of the `topics` of its category, for example
+            `timeouts_and_retries`; more values can appear.
+        position:
+          type: integer
+          description: Its place in the order to show the settings, from 1.
+        kind:
+          type: string
+          description: >-
+            The field to draw, which can differ from how the value is stored (`stored_as`). Today
+            `TOGGLE`, `CHOICE`, `MULTI_CHOICE`, `NUMBER`, `DURATION`, `PERCENT` (a fraction from 0
+            to 1: 0.8 is 80 %), `TEXT`, `LONG_TEXT`, `IP_LIST`, `TEXT_LIST`, `STATUS_CODES`,
+            `KEY_VALUE`, `COMMAND`, `CERTIFICATE` or `CERTIFICATE_LIST`; more values can appear. A
+            client that doesn't know a kind can draw the field from `stored_as`.
+        stored_as:
+          type: string
+          description: >-
+            The value's shape on the wire, as the advanced settings routes, the CLI and Terraform
+            send it. Today `BOOLEAN`, `BOOLEAN_TEXT` (a text holding one of the two
+            `boolean_texts`), `NUMBER`, `TEXT`, `TEXT_LIST`, `NUMBER_LIST`, `COMMA_TEXT` (one text
+            of comma-separated values), `MAP` (an object of texts), `OBJECT` or `OBJECT_LIST`; more
+            values can appear.
+        boolean_texts:
+          allOf:
+            - $ref: '#/components/schemas/AdvancedSettingBooleanTexts'
+          nullable: true
+          description: The two texts a `BOOLEAN_TEXT` setting holds. Null for any other `stored_as`.
+        unit:
+          type: string
+          nullable: true
+          description: >-
+            The unit of a number. Today `seconds`, `days`, `weeks`, `mCPU`, `MiB`, `GiB` or
+            `percent` (a whole number: 80 is 80 %); more values can appear. Null when the value has
+            no unit.
+        min:
+          type: number
+          nullable: true
+          description: >-
+            The smallest value the API accepts; on a list, for each entry. Null when the API checks
+            no minimum. It holds on every service type of `service_types`, and one of them may check
+            a stricter one.
+        max:
+          type: number
+          nullable: true
+          description: >-
+            The largest value the API accepts; on a list, for each entry. Null when the API checks no
+            maximum. It holds on every service type of `service_types`, and one of them may check a
+            stricter one.
+        max_items:
+          type: integer
+          nullable: true
+          description: The most entries a list setting accepts. Null when the API checks no limit.
+        pattern:
+          type: string
+          nullable: true
+          description: >-
+            The Java regular expression the API matches a non-empty value against; on a list, each
+            entry. Null when the API checks none.
+        default:
+          description: >-
+            The default that every service type of `service_types` shares: a boolean, a number, a
+            text, a list, an object or null. Null when the types' defaults differ, when the shared
+            default is null (unset), or when Qovery sets the value per cluster. Read a service's
+            default in `default_by_type` instead.
+        default_by_type:
+          type: object
+          description: >-
+            The default of each service type of `service_types`, by type (`APPLICATION`,
+            `CONTAINER`, `HELM`, `CRON_JOB`, `LIFECYCLE_JOB`, `TERRAFORM`). Each value can be a
+            boolean, a number, a text, a list, an object or null (unset by default). Empty when
+            Qovery sets the value per cluster, as `when_unset` says.
+          additionalProperties: {}
+        can_be_unset:
+          type: boolean
+          description: Whether the setting accepts null, which leaves it unset (see `when_unset`).
+        when_unset:
+          type: string
+          description: >-
+            What happens while the setting is null, or what Qovery picks when it sets the value per
+            cluster. Can be empty.
+        when_empty:
+          type: string
+          description: What an empty text or an empty list means. Can be empty.
+        when_zero:
+          type: string
+          description: What 0 means, for example "No limit". Can be empty.
+        special_values:
+          type: array
+          description: Values with a meaning of their own, such as -1 for "No limit".
+          items:
+            $ref: '#/components/schemas/AdvancedSettingSpecialValue'
+        choices:
+          type: array
+          description: >-
+            The values to offer, in the order to show them; on a list setting, each choice is one
+            entry. Unless `accepts_other_values` is true, the API accepts no other value. Empty when
+            the setting has no choices.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingChoice'
+        accepts_other_values:
+          type: boolean
+          description: True when `choices` are only suggestions, and other values are accepted too.
+        common_values:
+          type: array
+          description: Values people often pick, each with a short explanation, such as 60 for "Most web apps".
+          items:
+            $ref: '#/components/schemas/AdvancedSettingCommonValue'
+        most_chosen:
+          description: >-
+            The value most people pick, when it is known: a boolean, a number, a text, a list or an
+            object. Null when it is not known.
+        popular_rank:
+          type: integer
+          nullable: true
+          description: From 1 to 10 for the settings people change most, 1 being the most. Null for the others.
+        search_words:
+          type: array
+          description: Words and error codes people type to find the setting, such as `504` or `timeout`.
+          items:
+            type: string
+        requires:
+          type: array
+          description: >-
+            What other settings, of the same service or of its cluster, must hold while this one
+            holds a value (on, set, not empty). The API refuses a change that breaks it.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingRequirement'
+        conflicts_with:
+          type: array
+          description: >-
+            Keys of the service settings that can't be used at the same time as this one. The API
+            refuses a change that uses both.
+          items:
+            type: string
+        service_types:
+          type: array
+          description: >-
+            The service types that have the setting. Today `APPLICATION`, `CONTAINER`, `HELM`,
+            `CRON_JOB`, `LIFECYCLE_JOB` or `TERRAFORM`; more values can appear. A cron job and a
+            lifecycle job both keep their settings in the job's advanced settings.
+          items:
+            type: string
+        inherits_from:
+          type: string
+          nullable: true
+          description: >-
+            The key of the cluster advanced setting whose value a service gets while it leaves this
+            one unset, for example `envoy.gateway_api.http_request_timeout_seconds`. Null when there
+            is none.
+        impact:
+          type: array
+          description: What changing the setting causes, each with the sentence to show. Empty when it causes nothing to warn about.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingImpact'
+        locked:
+          allOf:
+            - $ref: '#/components/schemas/AdvancedSettingLock'
+          nullable: true
+          description: When the setting stops being editable, and why. Null when it can always be changed.
+        secret_fields:
+          type: array
+          description: >-
+            The fields of the value that hold a secret: a client masks them, and never shows or logs
+            them. Empty on every service setting today.
+          items:
+            type: string
+        shown_elsewhere:
+          type: string
+          nullable: true
+          description: >-
+            Where else the Console edits the setting. Today `BUILD_SETTINGS`, the build settings of
+            the service; more values can appear. Null when it is edited with the other advanced
+            settings only.
+        docs_url:
+          type: string
+          nullable: true
+          description: A link to the setting's page on a Qovery documentation site. Null when there is none.
+        legacy:
+          type: boolean
+          description: True for a setting of the NGINX ingress, which Envoy Gateway replaces.
+    AdvancedSettingCategory:
+      type: object
+      description: A group of advanced settings, such as "Traffic", and the topics inside it.
+      properties:
+        id:
+          type: string
+          description: The category's identifier, which a setting's `category` names, for example `traffic`.
+        title:
+          type: string
+          description: The title to show.
+        topics:
+          type: array
+          description: The topics of the category, in the order to show them.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingTopic'
+    AdvancedSettingTopic:
+      type: object
+      description: A topic inside a category, such as "Timeouts and retries".
+      properties:
+        id:
+          type: string
+          description: >-
+            The topic's identifier, which a setting's `topic` names, for example
+            `timeouts_and_retries`. No two topics of one answer share it.
+        title:
+          type: string
+          description: The title to show.
+        description:
+          type: string
+          description: One sentence on what the topic's settings are for.
+        search_words:
+          type: array
+          description: Words and error codes people type to find the topic's settings, such as `504` or `websocket`.
+          items:
+            type: string
+    AdvancedSettingCommonNeed:
+      type: object
+      description: A ready search to offer before people type.
+      properties:
+        text:
+          type: string
+          description: The sentence to show, for example "Requests time out".
+        search:
+          type: string
+          description: The search it runs, for example `504`.
+    AdvancedSettingBooleanTexts:
+      type: object
+      description: The two texts a `BOOLEAN_TEXT` setting holds, such as `true` and `false`, or `on` and `off`.
+      properties:
+        'on':
+          type: string
+          description: The text for on.
+        'off':
+          type: string
+          description: The text for off.
+    AdvancedSettingSpecialValue:
+      type: object
+      description: A value with a meaning of its own.
+      properties:
+        value:
+          description: The value, for example -1. It can be a boolean, a number, a text, a list, an object or null.
+        meaning:
+          type: string
+          description: What it means, for example "No limit".
+    AdvancedSettingChoice:
+      type: object
+      description: A value to offer, with its texts. On a list setting, it is one entry of the list.
+      properties:
+        value:
+          description: The value, as `stored_as` says. It can be a boolean, a number, a text, a list, an object or null.
+        title:
+          type: string
+          description: The title to show.
+        explanation:
+          type: string
+          description: What the value does. Can be empty.
+        when_to_use:
+          type: string
+          description: When to pick it. Can be empty.
+        caution:
+          type: string
+          description: What to check before picking it. Can be empty.
+    AdvancedSettingCommonValue:
+      type: object
+      description: A value people often pick.
+      properties:
+        value:
+          description: The value, for example 60. It can be a boolean, a number, a text, a list, an object or null.
+        explanation:
+          type: string
+          description: A short explanation, for example "One minute".
+    AdvancedSettingRequirement:
+      type: object
+      description: >-
+        While its setting holds a value (on, set, not empty), the setting `key` must hold `value`.
+        When `key` is a multi-choice setting, its chosen values must include `value`.
+      properties:
+        key:
+          type: string
+          description: The key of the setting that must hold `value`, in the advanced settings that `scope` names.
+        value:
+          description: The value `key` must hold. It can be a boolean, a number, a text, a list, an object or null.
+        scope:
+          type: string
+          description: >-
+            Where `key` lives: `CLUSTER`, the advanced settings of the cluster (the service's cluster
+            for a service setting), or `SERVICE`, those of the same service; more values can appear.
+    AdvancedSettingImpact:
+      type: object
+      description: What changing a setting causes.
+      properties:
+        type:
+          type: string
+          description: >-
+            What it causes. Today `DOWNTIME`, `CLOUD_COST`, `SERVICES_REDEPLOY` or
+            `PENDING_INSTANCES`; more values can appear.
+        text:
+          type: string
+          description: The sentence to show.
+    AdvancedSettingLock:
+      type: object
+      description: When a setting stops being editable.
+      properties:
+        type:
+          type: string
+          description: >-
+            When it locks. Today `AFTER_FIRST_DEPLOYMENT` (it can't change after the first
+            deployment) or `ONCE_SET` (once it holds a value, it can't be emptied); more values can
+            appear.
+        reason:
+          type: string
+          description: The sentence to show, which says why and what to do instead.
     ClusterAnalysisKind:
       type: string
       enum:
@@ -41268,6 +41977,21 @@ components:
       schema:
         type: string
         example: '"role-0193f1c2-6b1e-7c3a-9a4f-2d5e8b7c1a90-3"'
+    AdvancedSettingsDefinitionsETag:
+      description: >-
+        Strong ETag of the definitions, the same for every caller. It changes only when a new
+        version of the API changes the definitions. Opaque: compare it, don't parse it. Today it is
+        the SHA-256 of the body in hexadecimal, in quotes.
+      schema:
+        type: string
+        example: '"6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"'
+    AdvancedSettingsDefinitionsCacheControl:
+      description: >-
+        Always the directives `private` and `max-age=300`: the caller may keep the answer for 5
+        minutes, and no shared cache or proxy may keep it, since the call needs a token.
+      schema:
+        type: string
+        example: max-age=300, private
   securitySchemes:
     bearerAuth:
       type: http
