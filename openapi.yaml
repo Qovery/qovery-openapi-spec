@@ -24845,9 +24845,10 @@ components:
         name:
           type: string
           description: >-
-            RKE2's name for the snapshot: `qovery-<execution id>-<node>-<unix time>` for one Qovery
-            took before an upgrade run, `etcd-snapshot-<node>-<unix time>` by default for one of RKE2's
-            scheduled snapshots.
+            RKE2's name for the snapshot. One Qovery took before an upgrade run starts with `qovery-`
+            and a UUID Qovery draws for that run, then RKE2 appends the node name and a Unix time:
+            `qovery-<uuid>-<node>-<unix time>`. One of RKE2's scheduled snapshots is named
+            `etcd-snapshot-<node>-<unix time>` by default.
           example: etcd-snapshot-control-plane-1-1767002400
         taken_at:
           type: string
