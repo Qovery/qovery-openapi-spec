@@ -2324,6 +2324,39 @@ paths:
           $ref: '#/components/responses/403'
         '404':
           $ref: '#/components/responses/404'
+  '/v1/organization/{organizationId}/cluster/{clusterId}/advancedSettings/context':
+    get:
+      summary: Get advanced settings context
+      description: >-
+        What the cluster's advanced settings page needs beside the values
+        `getClusterAdvancedSettings` returns: each key's default on this cluster, which keys are
+        locked and why, what the cluster refuses on a key, when each key last changed, and a summary
+        of the custom certificate. Only the keys with something to say are listed. Requires ADMIN
+        role on the cluster. `organizationId` must be the cluster's organization: another one
+        answers 403. Answers 500 when the settings definitions can't be read. The answer depends on
+        the caller's roles and is never cached.
+      operationId: getClusterAdvancedSettingsContext
+      parameters:
+        - $ref: '#/components/parameters/organizationId'
+        - $ref: '#/components/parameters/clusterId'
+      tags:
+        - Clusters
+      responses:
+        '200':
+          description: Advanced settings context of the cluster
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/AdvancedSettingsContextCacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdvancedSettingsContextResponse'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
   '/organization/{organizationId}/cluster/{clusterId}/advancedSettings':
     get:
       summary: Get advanced settings
@@ -10962,6 +10995,39 @@ paths:
           $ref: '#/components/responses/403'
         '404':
           $ref: '#/components/responses/404'
+  '/v1/organization/{organizationId}/application/{applicationId}/advancedSettings/context':
+    get:
+      summary: Get advanced settings context
+      description: >-
+        What the application's advanced settings page needs beside the values `getAdvancedSettings`
+        returns: which keys the caller may change, when each key last changed, and for the gateway
+        timeouts and retries the application leaves to its cluster, the cluster's value, applied at
+        the next deploy. Only the keys with something to say are listed. Requires VIEWER role on the
+        application's project and on its cluster. `organizationId` must be the application's
+        organization: another one answers 403. The answer depends on the caller's roles and is never
+        cached.
+      operationId: getApplicationAdvancedSettingsContext
+      parameters:
+        - $ref: '#/components/parameters/organizationId'
+        - $ref: '#/components/parameters/applicationId'
+      tags:
+        - Application Configuration
+      responses:
+        '200':
+          description: Advanced settings context of the application
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/AdvancedSettingsContextCacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdvancedSettingsContextResponse'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
   '/application/{applicationId}/advancedSettings':
     get:
       summary: Get advanced settings
@@ -11297,6 +11363,39 @@ paths:
           $ref: '#/components/responses/404'
       x-stoplight:
         id: qfy5ueb8cyebe
+  '/v1/organization/{organizationId}/container/{containerId}/advancedSettings/context':
+    get:
+      summary: Get advanced settings context
+      description: >-
+        What the container's advanced settings page needs beside the values
+        `getContainerAdvancedSettings` returns: which keys the caller may change, when each key last
+        changed, and for the gateway timeouts and retries the container leaves to its cluster, the
+        cluster's value, applied at the next deploy. Only the keys with something to say are listed.
+        Requires VIEWER role on the container's project and on its cluster. `organizationId` must be
+        the container's organization: another one answers 403. The answer depends on the caller's
+        roles and is never cached.
+      operationId: getContainerAdvancedSettingsContext
+      parameters:
+        - $ref: '#/components/parameters/organizationId'
+        - $ref: '#/components/parameters/containerId'
+      tags:
+        - Container Configuration
+      responses:
+        '200':
+          description: Advanced settings context of the container
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/AdvancedSettingsContextCacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdvancedSettingsContextResponse'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
   '/container/{containerId}/advancedSettings':
     get:
       summary: Get advanced settings
@@ -13025,6 +13124,39 @@ paths:
           $ref: '#/components/responses/403'
         '404':
           $ref: '#/components/responses/404'
+  '/v1/organization/{organizationId}/helm/{helmId}/advancedSettings/context':
+    get:
+      summary: Get advanced settings context
+      description: >-
+        What the Helm service's advanced settings page needs beside the values
+        `getHelmAdvancedSettings` returns: which keys the caller may change, when each key last
+        changed, and for the gateway timeouts and retries the Helm service leaves to its cluster,
+        the cluster's value, applied at the next deploy. Only the keys with something to say are
+        listed. Requires VIEWER role on the Helm service's project and on its cluster.
+        `organizationId` must be the Helm service's organization: another one answers 403. The
+        answer depends on the caller's roles and is never cached.
+      operationId: getHelmAdvancedSettingsContext
+      parameters:
+        - $ref: '#/components/parameters/organizationId'
+        - $ref: '#/components/parameters/helmId'
+      tags:
+        - Helm Configuration
+      responses:
+        '200':
+          description: Advanced settings context of the Helm service
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/AdvancedSettingsContextCacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdvancedSettingsContextResponse'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
   '/helm/{helmId}/advancedSettings':
     get:
       summary: Get advanced settings
@@ -13991,6 +14123,38 @@ paths:
       responses:
         '204':
           $ref: '#/components/responses/204-deletion'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+  '/v1/organization/{organizationId}/job/{jobId}/advancedSettings/context':
+    get:
+      summary: Get advanced settings context
+      description: >-
+        What the job's advanced settings page needs beside the values `getJobAdvancedSettings`
+        returns: which keys the caller may change and when each key last changed. A job takes no
+        traffic through the gateway, so it inherits no setting from its cluster. Only the keys with
+        something to say are listed. Requires VIEWER role on the job's project and on its cluster.
+        `organizationId` must be the job's organization: another one answers 403. The answer depends
+        on the caller's roles and is never cached.
+      operationId: getJobAdvancedSettingsContext
+      parameters:
+        - $ref: '#/components/parameters/organizationId'
+        - $ref: '#/components/parameters/jobId'
+      tags:
+        - Job Configuration
+      responses:
+        '200':
+          description: Advanced settings context of the job
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/AdvancedSettingsContextCacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdvancedSettingsContextResponse'
         '401':
           $ref: '#/components/responses/401'
         '403':
@@ -17264,6 +17428,39 @@ paths:
                 $ref: '#/components/schemas/AgenticWorkflowRunPaginatedResponseList'
         '400':
           $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+  '/v1/organization/{organizationId}/terraform/{terraformId}/advancedSettings/context':
+    get:
+      summary: Get advanced settings context
+      description: >-
+        What the Terraform service's advanced settings page needs beside the values
+        `getTerraformAdvancedSettings` returns: which keys the caller may change and when each key
+        last changed. A Terraform service takes no traffic through the gateway, so it inherits no
+        setting from its cluster. Only the keys with something to say are listed. Requires VIEWER
+        role on the Terraform service's project and on its cluster. `organizationId` must be the
+        Terraform service's organization: another one answers 403. The answer depends on the
+        caller's roles and is never cached.
+      operationId: getTerraformAdvancedSettingsContext
+      parameters:
+        - $ref: '#/components/parameters/organizationId'
+        - $ref: '#/components/parameters/terraformId'
+      tags:
+        - Terraform Configuration
+      responses:
+        '200':
+          description: Advanced settings context of the Terraform service
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/AdvancedSettingsContextCacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdvancedSettingsContextResponse'
         '401':
           $ref: '#/components/responses/401'
         '403':
@@ -25426,6 +25623,231 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ClusterOperatorFleetInventoryResponse'
+    AdvancedSettingsContextResponse:
+      type: object
+      description: >-
+        What an advanced settings page needs beside the stored values, for one cluster or one
+        service. It holds no secret: the custom certificate appears only as a summary.
+      properties:
+        history:
+          $ref: '#/components/schemas/AdvancedSettingsHistory'
+        settings:
+          type: array
+          description: >-
+            The keys with something to say, ordered by key. A key that isn't listed takes the
+            definitions' default, can be changed, applies, and has no known last change. Each entry
+            answers for its own key only: a save can still be refused because of another key's
+            value.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingContext'
+    AdvancedSettingsHistory:
+      type: object
+      description: >-
+        Whether the last changes of the settings could be read, and over how many days back.
+      properties:
+        available:
+          type: boolean
+          description: >-
+            False when the last changes couldn't be read: every `last_change` is then null, and
+            clients show the last change as unknown.
+        window_days:
+          type: integer
+          nullable: true
+          description: >-
+            How many days back the last changes were read: as far back as the organization keeps its
+            events, at most 30. Null when `available` is false.
+    AdvancedSettingContext:
+      type: object
+      description: >-
+        One key's context. A field with nothing to say holds null, an empty list or true. A cluster
+        fills `default`, `default_uncertain`, `locked_reason`, `supported`, `unsupported_reason`,
+        `unsupported_choices`, `unmet_requirements` and `certificate`. An application, a container
+        or a Helm service fills `inherited_value`, `inherited_from`, `inherited_unknown_reason` and
+        `follows_cluster`. Both fill `editable` and `last_change`.
+      required:
+        - key
+      properties:
+        key:
+          type: string
+          description: The setting's key, as in the settings schema and the definitions.
+        default:
+          description: >-
+            A cluster's only: this cluster's default where the definitions give none or another one,
+            or where `default_uncertain` is true. It is the value the cluster got at its creation.
+            Can be a boolean, a number, a text, a list, an object or null: null where the
+            definitions' `default` applies.
+        default_uncertain:
+          type: boolean
+          nullable: true
+          description: >-
+            A cluster's only, set with `default`: true when this default changed over time, so an
+            older cluster may have got another value than `default`. Null when `default` is null.
+        inherited_value:
+          description: >-
+            The cluster's value of the key, which the service gets at its next deploy while
+            `follows_cluster` is true. Only on the gateway timeout and retry keys an application, a
+            container or a Helm service can leave to its cluster (the definitions' `inherits_from`):
+            never another value of the cluster. Can be a boolean, a number, a text, a list, an
+            object or null: null when the cluster leaves the key to the gateway's own default, or
+            when `inherited_unknown_reason` says why it can't be told.
+        inherited_from:
+          type: string
+          nullable: true
+          description: >-
+            The name of the cluster `inherited_value` comes from. Null when the cluster can't be
+            read.
+        inherited_unknown_reason:
+          type: string
+          nullable: true
+          description: >-
+            Why the cluster's value can't be told, as a sentence to show: the cluster's value is
+            managed outside Qovery, or the cluster can't be read right now. Null when the value is
+            known.
+        follows_cluster:
+          type: boolean
+          nullable: true
+          description: >-
+            On the keys a service can leave to its cluster: true while the service leaves the key
+            unset (null, 0 for an HTTP timeout, or a blank text for a list), so the cluster's value
+            applies at the next deploy. Null on every other key.
+        editable:
+          type: boolean
+          description: >-
+            Whether the value can be changed. On a service, whether the caller may change it, as
+            PATCH checks it: MANAGER role on the project, and for the nginx snippet keys ADMIN role
+            on the project and on the cluster. On a cluster, false while a lock of the definitions
+            holds (after the first deployment, for example) or while the key is managed outside
+            Qovery on this cluster, with `locked_reason`.
+        locked_reason:
+          type: string
+          nullable: true
+          description: >-
+            A cluster's only: why the key is locked, as a sentence to show. With `editable` true,
+            the value can be replaced but not cleared.
+        supported:
+          type: boolean
+          description: >-
+            A cluster's only. False when the key doesn't apply to this cluster, as
+            `unsupported_reason` says.
+        unsupported_reason:
+          type: string
+          nullable: true
+          description: >-
+            A cluster's only: why the key doesn't apply to this cluster, as a sentence to show
+            ("Only on clusters with Karpenter.").
+        unsupported_choices:
+          type: array
+          description: >-
+            A cluster's only. The values of the key a save refuses on this cluster, each with the
+            reason.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingUnsupportedChoice'
+        unmet_requirements:
+          type: array
+          description: >-
+            A cluster's only. Where the key applies, what must be set first for it to take effect.
+          items:
+            $ref: '#/components/schemas/AdvancedSettingUnmetRequirement'
+        last_change:
+          allOf:
+            - $ref: '#/components/schemas/AdvancedSettingLastChange'
+          nullable: true
+          description: >-
+            When the key's current value was set, and from which client. Null when the key didn't
+            change within `history.window_days`, or when `history.available` is false.
+        certificate:
+          allOf:
+            - $ref: '#/components/schemas/AdvancedSettingCertificateSummary'
+          nullable: true
+          description: >-
+            A cluster's only, on `envoy.custom_certificate`: a summary of the custom certificate.
+            Null on every other key.
+    AdvancedSettingUnsupportedChoice:
+      type: object
+      description: A value of the key that a save refuses on this cluster.
+      properties:
+        value:
+          description: >-
+            The refused value, as the settings hold it. Can be a boolean, a number, a text, a list,
+            an object or null.
+        unsupported_reason:
+          type: string
+          description: Why a save refuses it, as a sentence to show.
+    AdvancedSettingUnmetRequirement:
+      type: object
+      description: Something the key needs and doesn't have yet.
+      properties:
+        key:
+          type: string
+          nullable: true
+          description: >-
+            The setting that must be set first. Null when the requirement is not a setting, such as
+            a container registry of the organization.
+        label:
+          type: string
+          description: >-
+            The label of the setting `key` names, or what is needed when `key` is null, as a text to
+            show.
+        needed_value:
+          description: >-
+            The value `key` needs, as the settings hold it, or true when `key` is null. Can be a
+            boolean, a number, a text, a list, an object or null.
+        scope:
+          type: string
+          description: >-
+            Where the requirement lies. Today `CLUSTER`, `SERVICE` or `ORGANIZATION`; more values
+            can appear.
+        cluster_name:
+          type: string
+          nullable: true
+          description: >-
+            The name of the cluster whose setting must be set. Null when the requirement is not a
+            cluster's.
+    AdvancedSettingLastChange:
+      type: object
+      description: The change that set a key's current value.
+      properties:
+        changed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            When the change was made. Null, with `origin` `UNKNOWN`, when the key changed but no
+            recorded change explains its current value: something that records no change set it
+            since, such as a migration. It doesn't mean the key never changed.
+        origin:
+          type: string
+          description: >-
+            The client the change came from, as that client reported it: not a verified identity,
+            nor an audit record. Today `API`, `CLI`, `CONSOLE`, `GIT`, `QOVERY_INTERNAL` (a Qovery
+            team member made the change; no client can claim it), `SKILL`, `TERRAFORM_PROVIDER` or
+            `UNKNOWN` (with a null `changed_at`); more values can appear.
+    AdvancedSettingCertificateSummary:
+      type: object
+      description: >-
+        What the custom certificate's chain says about its first certificate, the leaf. Read from
+        the certificate chain only: it never holds the private key.
+      properties:
+        set:
+          type: boolean
+          description: Whether the cluster has a custom certificate.
+        readable:
+          type: boolean
+          description: >-
+            False when no certificate is set or its chain can't be read: `names` is then empty and
+            `expires_at` null.
+        names:
+          type: array
+          description: >-
+            The leaf's DNS names, or its common name when it has none. At most 20 names of at most
+            253 characters each.
+          items:
+            type: string
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the leaf expires. Null when `readable` is false.
     ClusterAdvancedSettings:
       type: object
       properties:
@@ -41998,6 +42420,13 @@ components:
           schema:
             $ref: '#/components/schemas/SkillPresetRejectionResponse'
   headers:
+    AdvancedSettingsContextCacheControl:
+      description: >-
+        Always `private, no-store`: the answer depends on the caller's roles, and a service's
+        context holds values of its cluster, so no cache may keep it.
+      schema:
+        type: string
+        example: 'private, no-store'
     SkillPresetETag:
       description: >-
         Strong ETag of the skill preset that applies to the caller, shared by the manifest and every
