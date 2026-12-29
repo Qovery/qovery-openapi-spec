@@ -24750,7 +24750,7 @@ components:
           nullable: true
           description: >-
             Kubernetes version the cluster's nodes report, the lowest one when they differ. Null until
-            Qovery has a report of the nodes.
+            Qovery has a report of the cluster's nodes, or when `distribution` is `UNSUPPORTED`.
           example: v1.35.12+rke2r1
         reported_at:
           type: string
