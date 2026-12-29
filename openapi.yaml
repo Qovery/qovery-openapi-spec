@@ -22451,6 +22451,12 @@ components:
         network.ingress.proxy_buffering:
           type: string
           description: Allows to enable or disable nginx `proxy-request-buffering`
+        network.ingress.proxy_request_buffering:
+          type: string
+          description: |
+            An NGINX ingress setting: `on` or `off`, whether NGINX buffers the body of a client
+            request before it forwards it (nginx `proxy-request-buffering`). Turn it `off` for
+            streaming or for large uploads sent in parts. Defaults to `on`.
         network.ingress.whitelist_source_range:
           type: string
           description: |
@@ -22483,6 +22489,235 @@ components:
           type: string
           description: Allows to define response headers
           example: '{"X-Frame-Options":"DENY ","X-Content-Type-Options":"nosniff"}'
+        network.ingress.add_headers:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            An NGINX ingress setting: the headers added to every response sent to visitors, header
+            name to value, such as `X-Frame-Options` or `Content-Security-Policy`. Defaults to `{}`.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.ingress.proxy_set_headers:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            An NGINX ingress setting: the headers set on every request forwarded to the service,
+            header name to value. Defaults to `{}`.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.ingress.nginx_limit_rpm:
+          type: integer
+          nullable: true
+          description: |
+            An NGINX ingress setting: the rate limit, in requests per minute. `null` (the default):
+            no limit.
+        network.ingress.nginx_limit_rps:
+          type: integer
+          nullable: true
+          description: |
+            An NGINX ingress setting: the rate limit, in requests per second. `null` (the default):
+            no limit.
+        network.ingress.nginx_limit_burst_multiplier:
+          type: integer
+          nullable: true
+          description: |
+            An NGINX ingress setting: the burst size of the rate limits, as a multiple of
+            `network.ingress.nginx_limit_rps` or `network.ingress.nginx_limit_rpm`: how many
+            requests over the limit a client may send in a short burst. `null` (the default):
+            NGINX's default.
+        network.ingress.nginx_limit_connections:
+          type: integer
+          nullable: true
+          description: |
+            An NGINX ingress setting: the most connections open at once from one IP address. `null`
+            (the default): no limit.
+        network.ingress.nginx_controller_server_snippet:
+          type: string
+          nullable: true
+          description: |
+            An NGINX ingress setting: NGINX configuration added to the `server` block of the
+            service's ingress, which NGINX runs as written. `null` (the default): none.
+
+            Changing it needs the admin permission on the project and on the cluster, otherwise the
+            API answers 403.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.ingress.nginx_controller_configuration_snippet:
+          type: string
+          nullable: true
+          description: |
+            An NGINX ingress setting: NGINX configuration added to the `location` block of the
+            service's ingress, which NGINX runs as written. `null` (the default): none.
+
+            Changing it needs the admin permission on the project and on the cluster, otherwise the
+            API answers 403.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.ingress.nginx_custom_http_errors:
+          type: string
+          nullable: true
+          description: |
+            An NGINX ingress setting: the HTTP status codes, from 100 to 599 and separated by
+            commas, for which NGINX serves its own error page instead of the service's response.
+            `null` (the default): none.
+        network.gateway_api.enable_sticky_session:
+          type: boolean
+          description: |
+            Sends every request of a visitor to the same instance (session affinity) through the
+            Gateway API route. `network.gateway_api.sticky_session_type` sets how a visitor is
+            recognised. Defaults to false.
+        network.gateway_api.sticky_session_type:
+          type: string
+          description: |
+            How the Gateway API route recognises a visitor when
+            `network.gateway_api.enable_sticky_session` is true: `Cookie` (the gateway sets a cookie
+            in the browser), `SourceIP` (visitors behind the same address share an instance), or a
+            request header, written `{"Header":{"name":"X-Header"}}`. A bare header name, as older
+            settings hold it, is read as a header too. Defaults to `Cookie`.
+        network.gateway_api.force_ssl_redirect:
+          type: boolean
+          description: |
+            Redirects every HTTP request to its HTTPS URL with a 301 through the Gateway API route.
+            Defaults to true.
+        network.gateway_api.enable_cors:
+          type: boolean
+          description: |
+            Adds CORS headers to the responses of the Gateway API route, from
+            `network.gateway_api.cors_allow_origin`, `network.gateway_api.cors_allow_methods` and
+            `network.gateway_api.cors_allow_headers`, so that websites on other domains can call the
+            service from a browser. Defaults to false.
+        network.gateway_api.cors_allow_origin:
+          type: string
+          description: |
+            The origins allowed to call the service from a browser when
+            `network.gateway_api.enable_cors` is true, separated by commas: the
+            `Access-Control-Allow-Origin` header. Defaults to `*`, every origin. Don't put
+            credentials in it.
+        network.gateway_api.cors_allow_methods:
+          type: string
+          description: |
+            The HTTP methods allowed in cross-origin requests when `network.gateway_api.enable_cors`
+            is true, separated by commas: the `Access-Control-Allow-Methods` header. Defaults to
+            `GET, PUT, POST, DELETE, PATCH, OPTIONS`. Don't put credentials in it.
+        network.gateway_api.cors_allow_headers:
+          type: string
+          description: |
+            The request headers allowed in cross-origin requests when
+            `network.gateway_api.enable_cors` is true, separated by commas: the
+            `Access-Control-Allow-Headers` header. Defaults to
+            `DNT,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization`.
+            Don't put credentials in it.
+        network.gateway_api.whitelist_source_range:
+          type: string
+          description: |
+            The IPv4 or IPv6 addresses or CIDR ranges allowed to reach the service through the
+            Gateway API route, separated by commas: every other source is refused. Defaults to
+            `0.0.0.0/0, ::/0`, everyone. Empty: everyone.
+        network.gateway_api.denylist_source_range:
+          type: string
+          description: |
+            The IPv4 or IPv6 addresses or CIDR ranges refused by the Gateway API route, separated by
+            commas: every other source is allowed. Empty (the default): nobody is refused.
+        network.gateway_api.basic_auth_env_var:
+          type: string
+          description: |
+            The name of an environment variable of the service that holds the users of HTTP basic
+            authentication on the Gateway API route, as plain `htpasswd` content (not base64), one
+            `username:{SHA}...` entry per line. Visitors must then give a user name and a password.
+            Empty (the default): no password.
+
+            It names the variable and never holds credentials: put the `htpasswd` content in a
+            secret variable of the service.
+        network.gateway_api.route_limit_rpm:
+          type: integer
+          nullable: true
+          description: |
+            The most requests per minute the service accepts through the Gateway API route: the
+            others get a 429. `null` (the default) or 0: no limit.
+        network.gateway_api.route_limit_rps:
+          type: integer
+          nullable: true
+          description: |
+            The most requests per second the service accepts through the Gateway API route: the
+            others get a 429. `null` (the default) or 0: no limit.
+        network.gateway_api.route_limit_source_cidrs:
+          type: string
+          description: |
+            The IPv4 or IPv6 addresses or CIDR ranges that `network.gateway_api.route_limit_rpm` and
+            `network.gateway_api.route_limit_rps` apply to, separated by commas: traffic from other
+            sources isn't limited. Empty (the default): the limits apply to every visitor.
+        network.gateway_api.route_limit_headers:
+          type: string
+          description: |
+            The request headers, separated by commas, whose values
+            `network.gateway_api.route_limit_rpm` and `network.gateway_api.route_limit_rps` count
+            requests by (for example the header that carries an API key), instead of the source IP
+            address. Empty (the default): counted by source IP address. Don't put credentials in it.
+        network.gateway_api.add_headers:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            The headers added to every response the Gateway API route sends to visitors, header name
+            to value. Names use `[-a-zA-Z0-9]` only, values printable ASCII characters. Defaults to
+            `{}`.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.gateway_api.proxy_set_headers:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            The headers set on every request the Gateway API route forwards to the service, header
+            name to value: each replaces a header of the same name. Names use `[-a-zA-Z0-9]` only,
+            values printable ASCII characters. Defaults to `{}`.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.gateway_api.custom_http_errors:
+          type: string
+          nullable: true
+          description: |
+            The HTTP status codes, from 100 to 599 and separated by commas, for which the Gateway
+            API route serves its own error page instead of the service's response. `null` (the
+            default): none.
+        network.gateway_api.circuit_breaker.max_connections:
+          type: integer
+          nullable: true
+          description: |
+            The most connections open at once from the Gateway API route to all the instances of the
+            service: new ones get a 503. `null` (the default) or 0: no limit.
+        network.gateway_api.circuit_breaker.max_pending_requests:
+          type: integer
+          nullable: true
+          description: |
+            The most requests the Gateway API route holds while they wait for a connection to the
+            service: new ones get a 503. `null` (the default) or 0: no limit.
+        network.gateway_api.circuit_breaker.max_parallel_requests:
+          type: integer
+          nullable: true
+          description: |
+            The most requests, active and waiting, the Gateway API route has open at once to the
+            service: new ones get a 503. `null` (the default) or 0: no limit.
+        network.gateway_api.tcp_keepalive_idle_time_seconds:
+          type: integer
+          nullable: true
+          description: |
+            How long, in seconds, a connection from the Gateway API route to the service stays idle
+            before the first TCP keepalive probe. `null` (the default) or 0: the gateway's default.
+        network.gateway_api.tcp_keepalive_interval_seconds:
+          type: integer
+          nullable: true
+          description: |
+            The time, in seconds, between two TCP keepalive probes on an idle connection from the
+            Gateway API route to the service. `null` (the default) or 0: the gateway's default.
         network.gateway_api.http_request_timeout_seconds:
           type: integer
           nullable: true
@@ -22493,6 +22728,15 @@ components:
           nullable: true
           minimum: 0
           description: Sets the idle timeout (in seconds) for HTTP connections proxied through the Gateway API route.
+        network.gateway_api.http_max_stream_duration_seconds:
+          type: integer
+          nullable: true
+          description: |
+            How long, in seconds, an HTTP stream proxied through the Gateway API route may last,
+            even while data goes through it: the gateway closes it after that (Envoy's
+            `max_stream_duration`). `null` (the default) or 0: the cluster's
+            `envoy.gateway_api.http_max_stream_duration_seconds`, or the gateway's default when the
+            cluster has none.
         network.gateway_api.retry.num_retries:
           type: integer
           nullable: true
@@ -22530,6 +22774,31 @@ components:
           type: boolean
           description: |
             Mounts the container's root filesystem as read-only
+        resources.override.limit.cpu_in_milli:
+          type: integer
+          nullable: true
+          description: |
+            The most CPU one instance of the service may use, in millicores (1000 is one vCPU). It
+            must be at least the CPU the service reserves, or -1 to remove the limit: the instance
+            may then use all the CPU of its node. `null` (the default): the CPU the service
+            reserves. Setting it needs the cluster setting `allow_service_cpu_overcommit` to be
+            true.
+        resources.override.limit.ram_in_mib:
+          type: integer
+          nullable: true
+          description: |
+            The most memory one instance of the service may use, in MiB: above it, the instance is
+            killed. It must be at least the memory the service reserves. `null` (the default): the
+            memory the service reserves. Setting it needs the cluster setting
+            `allow_service_ram_overcommit` to be true.
+        network.dns.ndots:
+          type: integer
+          nullable: true
+          description: |
+            The DNS `ndots` option of the service's pods: a name with fewer dots than this is first
+            looked up with the cluster's search domains appended. A value of 1 saves DNS queries for
+            a service that mostly calls outside domains. `null` (the default): the Kubernetes
+            default, 5.
     Application:
       description: |
         `source` says where the application image comes from. `git_repository`, `build_mode`, `dockerfile_path`, `docker_target_build_stage` and `build_settings` are returned only for an application with a Git repository source.
@@ -27467,6 +27736,30 @@ components:
         deployment.update_strategy.rolling_update.max_surge_percent:
           type: integer
           description: Define the percentage of the maximum number of pods that can be created over the desired number of pods
+        deployment.lifecycle.post_start_exec_command:
+          type: array
+          items:
+            type: string
+          description: |
+            A command run in the container right after it starts, as a list of arguments (for
+            example `["/bin/sh", "-c", "touch /tmp/started"]`). It runs next to the main process and
+            doesn't hold back traffic by itself. Empty (the default): no command.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        deployment.lifecycle.pre_stop_exec_command:
+          type: array
+          items:
+            type: string
+          description: |
+            A command run in the container before Kubernetes stops it (scale-down, deployment, node
+            drain), as a list of arguments, to let the service drain its requests and close its
+            connections. It must end within `deployment.termination_grace_period_seconds`, or
+            Kubernetes kills the pod first. Defaults to `["/bin/sh", "-c", "sleep 15"]`, which gives
+            traffic 15 seconds to move away. Empty: no command.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
         network.ingress.proxy_body_size_mb:
           type: integer
         network.ingress.force_ssl_redirect:
@@ -27532,6 +27825,235 @@ components:
           type: string
           description: Allows to define response headers
           example: '{"X-Frame-Options":"DENY ","X-Content-Type-Options":"nosniff"}'
+        network.ingress.add_headers:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            An NGINX ingress setting: the headers added to every response sent to visitors, header
+            name to value, such as `X-Frame-Options` or `Content-Security-Policy`. Defaults to `{}`.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.ingress.proxy_set_headers:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            An NGINX ingress setting: the headers set on every request forwarded to the service,
+            header name to value. Defaults to `{}`.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.ingress.nginx_limit_rpm:
+          type: integer
+          nullable: true
+          description: |
+            An NGINX ingress setting: the rate limit, in requests per minute. `null` (the default):
+            no limit.
+        network.ingress.nginx_limit_rps:
+          type: integer
+          nullable: true
+          description: |
+            An NGINX ingress setting: the rate limit, in requests per second. `null` (the default):
+            no limit.
+        network.ingress.nginx_limit_burst_multiplier:
+          type: integer
+          nullable: true
+          description: |
+            An NGINX ingress setting: the burst size of the rate limits, as a multiple of
+            `network.ingress.nginx_limit_rps` or `network.ingress.nginx_limit_rpm`: how many
+            requests over the limit a client may send in a short burst. `null` (the default):
+            NGINX's default.
+        network.ingress.nginx_limit_connections:
+          type: integer
+          nullable: true
+          description: |
+            An NGINX ingress setting: the most connections open at once from one IP address. `null`
+            (the default): no limit.
+        network.ingress.nginx_controller_server_snippet:
+          type: string
+          nullable: true
+          description: |
+            An NGINX ingress setting: NGINX configuration added to the `server` block of the
+            service's ingress, which NGINX runs as written. `null` (the default): none.
+
+            Changing it needs the admin permission on the project and on the cluster, otherwise the
+            API answers 403.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.ingress.nginx_controller_configuration_snippet:
+          type: string
+          nullable: true
+          description: |
+            An NGINX ingress setting: NGINX configuration added to the `location` block of the
+            service's ingress, which NGINX runs as written. `null` (the default): none.
+
+            Changing it needs the admin permission on the project and on the cluster, otherwise the
+            API answers 403.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.ingress.nginx_custom_http_errors:
+          type: string
+          nullable: true
+          description: |
+            An NGINX ingress setting: the HTTP status codes, from 100 to 599 and separated by
+            commas, for which NGINX serves its own error page instead of the service's response.
+            `null` (the default): none.
+        network.gateway_api.enable_sticky_session:
+          type: boolean
+          description: |
+            Sends every request of a visitor to the same instance (session affinity) through the
+            Gateway API route. `network.gateway_api.sticky_session_type` sets how a visitor is
+            recognised. Defaults to false.
+        network.gateway_api.sticky_session_type:
+          type: string
+          description: |
+            How the Gateway API route recognises a visitor when
+            `network.gateway_api.enable_sticky_session` is true: `Cookie` (the gateway sets a cookie
+            in the browser), `SourceIP` (visitors behind the same address share an instance), or a
+            request header, written `{"Header":{"name":"X-Header"}}`. A bare header name, as older
+            settings hold it, is read as a header too. Defaults to `Cookie`.
+        network.gateway_api.force_ssl_redirect:
+          type: boolean
+          description: |
+            Redirects every HTTP request to its HTTPS URL with a 301 through the Gateway API route.
+            Defaults to true.
+        network.gateway_api.enable_cors:
+          type: boolean
+          description: |
+            Adds CORS headers to the responses of the Gateway API route, from
+            `network.gateway_api.cors_allow_origin`, `network.gateway_api.cors_allow_methods` and
+            `network.gateway_api.cors_allow_headers`, so that websites on other domains can call the
+            service from a browser. Defaults to false.
+        network.gateway_api.cors_allow_origin:
+          type: string
+          description: |
+            The origins allowed to call the service from a browser when
+            `network.gateway_api.enable_cors` is true, separated by commas: the
+            `Access-Control-Allow-Origin` header. Defaults to `*`, every origin. Don't put
+            credentials in it.
+        network.gateway_api.cors_allow_methods:
+          type: string
+          description: |
+            The HTTP methods allowed in cross-origin requests when `network.gateway_api.enable_cors`
+            is true, separated by commas: the `Access-Control-Allow-Methods` header. Defaults to
+            `GET, PUT, POST, DELETE, PATCH, OPTIONS`. Don't put credentials in it.
+        network.gateway_api.cors_allow_headers:
+          type: string
+          description: |
+            The request headers allowed in cross-origin requests when
+            `network.gateway_api.enable_cors` is true, separated by commas: the
+            `Access-Control-Allow-Headers` header. Defaults to
+            `DNT,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization`.
+            Don't put credentials in it.
+        network.gateway_api.whitelist_source_range:
+          type: string
+          description: |
+            The IPv4 or IPv6 addresses or CIDR ranges allowed to reach the service through the
+            Gateway API route, separated by commas: every other source is refused. Defaults to
+            `0.0.0.0/0, ::/0`, everyone. Empty: everyone.
+        network.gateway_api.denylist_source_range:
+          type: string
+          description: |
+            The IPv4 or IPv6 addresses or CIDR ranges refused by the Gateway API route, separated by
+            commas: every other source is allowed. Empty (the default): nobody is refused.
+        network.gateway_api.basic_auth_env_var:
+          type: string
+          description: |
+            The name of an environment variable of the service that holds the users of HTTP basic
+            authentication on the Gateway API route, as plain `htpasswd` content (not base64), one
+            `username:{SHA}...` entry per line. Visitors must then give a user name and a password.
+            Empty (the default): no password.
+
+            It names the variable and never holds credentials: put the `htpasswd` content in a
+            secret variable of the service.
+        network.gateway_api.route_limit_rpm:
+          type: integer
+          nullable: true
+          description: |
+            The most requests per minute the service accepts through the Gateway API route: the
+            others get a 429. `null` (the default) or 0: no limit.
+        network.gateway_api.route_limit_rps:
+          type: integer
+          nullable: true
+          description: |
+            The most requests per second the service accepts through the Gateway API route: the
+            others get a 429. `null` (the default) or 0: no limit.
+        network.gateway_api.route_limit_source_cidrs:
+          type: string
+          description: |
+            The IPv4 or IPv6 addresses or CIDR ranges that `network.gateway_api.route_limit_rpm` and
+            `network.gateway_api.route_limit_rps` apply to, separated by commas: traffic from other
+            sources isn't limited. Empty (the default): the limits apply to every visitor.
+        network.gateway_api.route_limit_headers:
+          type: string
+          description: |
+            The request headers, separated by commas, whose values
+            `network.gateway_api.route_limit_rpm` and `network.gateway_api.route_limit_rps` count
+            requests by (for example the header that carries an API key), instead of the source IP
+            address. Empty (the default): counted by source IP address. Don't put credentials in it.
+        network.gateway_api.add_headers:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            The headers added to every response the Gateway API route sends to visitors, header name
+            to value. Names use `[-a-zA-Z0-9]` only, values printable ASCII characters. Defaults to
+            `{}`.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.gateway_api.proxy_set_headers:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            The headers set on every request the Gateway API route forwards to the service, header
+            name to value: each replaces a header of the same name. Names use `[-a-zA-Z0-9]` only,
+            values printable ASCII characters. Defaults to `{}`.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.gateway_api.custom_http_errors:
+          type: string
+          nullable: true
+          description: |
+            The HTTP status codes, from 100 to 599 and separated by commas, for which the Gateway
+            API route serves its own error page instead of the service's response. `null` (the
+            default): none.
+        network.gateway_api.circuit_breaker.max_connections:
+          type: integer
+          nullable: true
+          description: |
+            The most connections open at once from the Gateway API route to all the instances of the
+            service: new ones get a 503. `null` (the default) or 0: no limit.
+        network.gateway_api.circuit_breaker.max_pending_requests:
+          type: integer
+          nullable: true
+          description: |
+            The most requests the Gateway API route holds while they wait for a connection to the
+            service: new ones get a 503. `null` (the default) or 0: no limit.
+        network.gateway_api.circuit_breaker.max_parallel_requests:
+          type: integer
+          nullable: true
+          description: |
+            The most requests, active and waiting, the Gateway API route has open at once to the
+            service: new ones get a 503. `null` (the default) or 0: no limit.
+        network.gateway_api.tcp_keepalive_idle_time_seconds:
+          type: integer
+          nullable: true
+          description: |
+            How long, in seconds, a connection from the Gateway API route to the service stays idle
+            before the first TCP keepalive probe. `null` (the default) or 0: the gateway's default.
+        network.gateway_api.tcp_keepalive_interval_seconds:
+          type: integer
+          nullable: true
+          description: |
+            The time, in seconds, between two TCP keepalive probes on an idle connection from the
+            Gateway API route to the service. `null` (the default) or 0: the gateway's default.
         network.gateway_api.http_request_timeout_seconds:
           type: integer
           nullable: true
@@ -27542,6 +28064,15 @@ components:
           nullable: true
           minimum: 0
           description: Sets the idle timeout (in seconds) for HTTP connections proxied through the Gateway API route.
+        network.gateway_api.http_max_stream_duration_seconds:
+          type: integer
+          nullable: true
+          description: |
+            How long, in seconds, an HTTP stream proxied through the Gateway API route may last,
+            even while data goes through it: the gateway closes it after that (Envoy's
+            `max_stream_duration`). `null` (the default) or 0: the cluster's
+            `envoy.gateway_api.http_max_stream_duration_seconds`, or the gateway's default when the
+            cluster has none.
         network.gateway_api.retry.num_retries:
           type: integer
           nullable: true
@@ -27588,6 +28119,31 @@ components:
           type: boolean
           description: |
             Mounts the container's root filesystem as read-only
+        resources.override.limit.cpu_in_milli:
+          type: integer
+          nullable: true
+          description: |
+            The most CPU one instance of the service may use, in millicores (1000 is one vCPU). It
+            must be at least the CPU the service reserves, or -1 to remove the limit: the instance
+            may then use all the CPU of its node. `null` (the default): the CPU the service
+            reserves. Setting it needs the cluster setting `allow_service_cpu_overcommit` to be
+            true.
+        resources.override.limit.ram_in_mib:
+          type: integer
+          nullable: true
+          description: |
+            The most memory one instance of the service may use, in MiB: above it, the instance is
+            killed. It must be at least the memory the service reserves. `null` (the default): the
+            memory the service reserves. Setting it needs the cluster setting
+            `allow_service_ram_overcommit` to be true.
+        network.dns.ndots:
+          type: integer
+          nullable: true
+          description: |
+            The DNS `ndots` option of the service's pods: a name with fewer dots than this is first
+            looked up with the cluster's search domains appended. A value of 1 saves DNS queries for
+            a service that mostly calls outside domains. `null` (the default): the Kubernetes
+            default, 5.
     ContainerNetwork:
       type: object
       properties:
@@ -33688,6 +34244,31 @@ components:
           type: boolean
           description: |
             Mounts the container's root filesystem as read-only
+        resources.override.limit.cpu_in_milli:
+          type: integer
+          nullable: true
+          description: |
+            The most CPU one instance of the service may use, in millicores (1000 is one vCPU). It
+            must be at least the CPU the service reserves, or -1 to remove the limit: the instance
+            may then use all the CPU of its node. `null` (the default): the CPU the service
+            reserves. Setting it needs the cluster setting `allow_service_cpu_overcommit` to be
+            true.
+        resources.override.limit.ram_in_mib:
+          type: integer
+          nullable: true
+          description: |
+            The most memory one instance of the service may use, in MiB: above it, the instance is
+            killed. It must be at least the memory the service reserves. `null` (the default): the
+            memory the service reserves. Setting it needs the cluster setting
+            `allow_service_ram_overcommit` to be true.
+        network.dns.ndots:
+          type: integer
+          nullable: true
+          description: |
+            The DNS `ndots` option of the service's pods: a name with fewer dots than this is first
+            looked up with the cluster's search domains appended. A value of 1 saves DNS queries for
+            a service that mostly calls outside domains. `null` (the default): the Kubernetes
+            default, 5.
     JobDeployRequest:
       type: object
       properties:
@@ -34190,6 +34771,235 @@ components:
           description: |
             Enable the load balancer to bind a user's session to a specific target.
             This ensures that all requests from the user during the session are sent to the same target
+        network.ingress.add_headers:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            An NGINX ingress setting: the headers added to every response sent to visitors, header
+            name to value, such as `X-Frame-Options` or `Content-Security-Policy`. Defaults to `{}`.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.ingress.proxy_set_headers:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            An NGINX ingress setting: the headers set on every request forwarded to the service,
+            header name to value. Defaults to `{}`.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.ingress.nginx_limit_rpm:
+          type: integer
+          nullable: true
+          description: |
+            An NGINX ingress setting: the rate limit, in requests per minute. `null` (the default):
+            no limit.
+        network.ingress.nginx_limit_rps:
+          type: integer
+          nullable: true
+          description: |
+            An NGINX ingress setting: the rate limit, in requests per second. `null` (the default):
+            no limit.
+        network.ingress.nginx_limit_burst_multiplier:
+          type: integer
+          nullable: true
+          description: |
+            An NGINX ingress setting: the burst size of the rate limits, as a multiple of
+            `network.ingress.nginx_limit_rps` or `network.ingress.nginx_limit_rpm`: how many
+            requests over the limit a client may send in a short burst. `null` (the default):
+            NGINX's default.
+        network.ingress.nginx_limit_connections:
+          type: integer
+          nullable: true
+          description: |
+            An NGINX ingress setting: the most connections open at once from one IP address. `null`
+            (the default): no limit.
+        network.ingress.nginx_controller_server_snippet:
+          type: string
+          nullable: true
+          description: |
+            An NGINX ingress setting: NGINX configuration added to the `server` block of the
+            service's ingress, which NGINX runs as written. `null` (the default): none.
+
+            Changing it needs the admin permission on the project and on the cluster, otherwise the
+            API answers 403.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.ingress.nginx_controller_configuration_snippet:
+          type: string
+          nullable: true
+          description: |
+            An NGINX ingress setting: NGINX configuration added to the `location` block of the
+            service's ingress, which NGINX runs as written. `null` (the default): none.
+
+            Changing it needs the admin permission on the project and on the cluster, otherwise the
+            API answers 403.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.ingress.nginx_custom_http_errors:
+          type: string
+          nullable: true
+          description: |
+            An NGINX ingress setting: the HTTP status codes, from 100 to 599 and separated by
+            commas, for which NGINX serves its own error page instead of the service's response.
+            `null` (the default): none.
+        network.gateway_api.enable_sticky_session:
+          type: boolean
+          description: |
+            Sends every request of a visitor to the same instance (session affinity) through the
+            Gateway API route. `network.gateway_api.sticky_session_type` sets how a visitor is
+            recognised. Defaults to false.
+        network.gateway_api.sticky_session_type:
+          type: string
+          description: |
+            How the Gateway API route recognises a visitor when
+            `network.gateway_api.enable_sticky_session` is true: `Cookie` (the gateway sets a cookie
+            in the browser), `SourceIP` (visitors behind the same address share an instance), or a
+            request header, written `{"Header":{"name":"X-Header"}}`. A bare header name, as older
+            settings hold it, is read as a header too. Defaults to `Cookie`.
+        network.gateway_api.force_ssl_redirect:
+          type: boolean
+          description: |
+            Redirects every HTTP request to its HTTPS URL with a 301 through the Gateway API route.
+            Defaults to true.
+        network.gateway_api.enable_cors:
+          type: boolean
+          description: |
+            Adds CORS headers to the responses of the Gateway API route, from
+            `network.gateway_api.cors_allow_origin`, `network.gateway_api.cors_allow_methods` and
+            `network.gateway_api.cors_allow_headers`, so that websites on other domains can call the
+            service from a browser. Defaults to false.
+        network.gateway_api.cors_allow_origin:
+          type: string
+          description: |
+            The origins allowed to call the service from a browser when
+            `network.gateway_api.enable_cors` is true, separated by commas: the
+            `Access-Control-Allow-Origin` header. Defaults to `*`, every origin. Don't put
+            credentials in it.
+        network.gateway_api.cors_allow_methods:
+          type: string
+          description: |
+            The HTTP methods allowed in cross-origin requests when `network.gateway_api.enable_cors`
+            is true, separated by commas: the `Access-Control-Allow-Methods` header. Defaults to
+            `GET, PUT, POST, DELETE, PATCH, OPTIONS`. Don't put credentials in it.
+        network.gateway_api.cors_allow_headers:
+          type: string
+          description: |
+            The request headers allowed in cross-origin requests when
+            `network.gateway_api.enable_cors` is true, separated by commas: the
+            `Access-Control-Allow-Headers` header. Defaults to
+            `DNT,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization`.
+            Don't put credentials in it.
+        network.gateway_api.whitelist_source_range:
+          type: string
+          description: |
+            The IPv4 or IPv6 addresses or CIDR ranges allowed to reach the service through the
+            Gateway API route, separated by commas: every other source is refused. Defaults to
+            `0.0.0.0/0, ::/0`, everyone. Empty: everyone.
+        network.gateway_api.denylist_source_range:
+          type: string
+          description: |
+            The IPv4 or IPv6 addresses or CIDR ranges refused by the Gateway API route, separated by
+            commas: every other source is allowed. Empty (the default): nobody is refused.
+        network.gateway_api.basic_auth_env_var:
+          type: string
+          description: |
+            The name of an environment variable of the service that holds the users of HTTP basic
+            authentication on the Gateway API route, as plain `htpasswd` content (not base64), one
+            `username:{SHA}...` entry per line. Visitors must then give a user name and a password.
+            Empty (the default): no password.
+
+            It names the variable and never holds credentials: put the `htpasswd` content in a
+            secret variable of the service.
+        network.gateway_api.route_limit_rpm:
+          type: integer
+          nullable: true
+          description: |
+            The most requests per minute the service accepts through the Gateway API route: the
+            others get a 429. `null` (the default) or 0: no limit.
+        network.gateway_api.route_limit_rps:
+          type: integer
+          nullable: true
+          description: |
+            The most requests per second the service accepts through the Gateway API route: the
+            others get a 429. `null` (the default) or 0: no limit.
+        network.gateway_api.route_limit_source_cidrs:
+          type: string
+          description: |
+            The IPv4 or IPv6 addresses or CIDR ranges that `network.gateway_api.route_limit_rpm` and
+            `network.gateway_api.route_limit_rps` apply to, separated by commas: traffic from other
+            sources isn't limited. Empty (the default): the limits apply to every visitor.
+        network.gateway_api.route_limit_headers:
+          type: string
+          description: |
+            The request headers, separated by commas, whose values
+            `network.gateway_api.route_limit_rpm` and `network.gateway_api.route_limit_rps` count
+            requests by (for example the header that carries an API key), instead of the source IP
+            address. Empty (the default): counted by source IP address. Don't put credentials in it.
+        network.gateway_api.add_headers:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            The headers added to every response the Gateway API route sends to visitors, header name
+            to value. Names use `[-a-zA-Z0-9]` only, values printable ASCII characters. Defaults to
+            `{}`.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.gateway_api.proxy_set_headers:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            The headers set on every request the Gateway API route forwards to the service, header
+            name to value: each replaces a header of the same name. Names use `[-a-zA-Z0-9]` only,
+            values printable ASCII characters. Defaults to `{}`.
+
+            Don't put credentials in it: it is stored and returned as written to everyone who can
+            read this service.
+        network.gateway_api.custom_http_errors:
+          type: string
+          nullable: true
+          description: |
+            The HTTP status codes, from 100 to 599 and separated by commas, for which the Gateway
+            API route serves its own error page instead of the service's response. `null` (the
+            default): none.
+        network.gateway_api.circuit_breaker.max_connections:
+          type: integer
+          nullable: true
+          description: |
+            The most connections open at once from the Gateway API route to all the instances of the
+            service: new ones get a 503. `null` (the default) or 0: no limit.
+        network.gateway_api.circuit_breaker.max_pending_requests:
+          type: integer
+          nullable: true
+          description: |
+            The most requests the Gateway API route holds while they wait for a connection to the
+            service: new ones get a 503. `null` (the default) or 0: no limit.
+        network.gateway_api.circuit_breaker.max_parallel_requests:
+          type: integer
+          nullable: true
+          description: |
+            The most requests, active and waiting, the Gateway API route has open at once to the
+            service: new ones get a 503. `null` (the default) or 0: no limit.
+        network.gateway_api.tcp_keepalive_idle_time_seconds:
+          type: integer
+          nullable: true
+          description: |
+            How long, in seconds, a connection from the Gateway API route to the service stays idle
+            before the first TCP keepalive probe. `null` (the default) or 0: the gateway's default.
+        network.gateway_api.tcp_keepalive_interval_seconds:
+          type: integer
+          nullable: true
+          description: |
+            The time, in seconds, between two TCP keepalive probes on an idle connection from the
+            Gateway API route to the service. `null` (the default) or 0: the gateway's default.
         network.gateway_api.http_request_timeout_seconds:
           type: integer
           nullable: true
@@ -34200,6 +35010,15 @@ components:
           nullable: true
           minimum: 0
           description: Sets the idle timeout (in seconds) for HTTP connections proxied through the Gateway API route.
+        network.gateway_api.http_max_stream_duration_seconds:
+          type: integer
+          nullable: true
+          description: |
+            How long, in seconds, an HTTP stream proxied through the Gateway API route may last,
+            even while data goes through it: the gateway closes it after that (Envoy's
+            `max_stream_duration`). `null` (the default) or 0: the cluster's
+            `envoy.gateway_api.http_max_stream_duration_seconds`, or the gateway's default when the
+            cluster has none.
         network.gateway_api.retry.num_retries:
           type: integer
           nullable: true
@@ -40769,6 +41588,13 @@ components:
         build.ephemeral_storage_in_gib:
           type: integer
           description: Ephemeral storage for the build (in GiB)
+          deprecated: true
+        build.disable_buildkit_cache:
+          type: boolean
+          description: |
+            Disables the BuildKit registry cache during the build: each build starts from scratch
+            instead of reusing the layers of earlier builds. Defaults to false. Set
+            `disable_buildkit_cache` of the service's build settings instead.
           deprecated: true
         build.skip_git_submodules:
           type: boolean
