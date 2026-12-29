@@ -2364,8 +2364,14 @@ paths:
             schema:
               $ref: '#/components/schemas/ClusterAdvancedSettings'
       responses:
-        '201':
+        '200':
           description: Updated advanced settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterAdvancedSettings'
+        '201':
+          description: Not sent by the API, which answers 200. Kept for backward compatibility.
           content:
             application/json:
               schema:
@@ -10900,8 +10906,14 @@ paths:
             schema:
               $ref: '#/components/schemas/ApplicationAdvancedSettings'
       responses:
-        '201':
+        '200':
           description: Updated advanced settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationAdvancedSettings'
+        '201':
+          description: Not sent by the API, which answers 200. Kept for backward compatibility.
           content:
             application/json:
               schema:
@@ -11154,8 +11166,14 @@ paths:
             schema:
               $ref: '#/components/schemas/ContainerAdvancedSettings'
       responses:
-        '201':
+        '200':
           description: Updated advanced settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContainerAdvancedSettings'
+        '201':
+          description: Not sent by the API, which answers 200. Kept for backward compatibility.
           content:
             application/json:
               schema:
@@ -12801,8 +12819,14 @@ paths:
             schema:
               $ref: '#/components/schemas/HelmAdvancedSettings'
       responses:
-        '201':
+        '200':
           description: Updated advanced settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelmAdvancedSettings'
+        '201':
+          description: Not sent by the API, which answers 200. Kept for backward compatibility.
           content:
             application/json:
               schema:
@@ -13689,8 +13713,14 @@ paths:
             schema:
               $ref: '#/components/schemas/JobAdvancedSettings'
       responses:
-        '201':
+        '200':
           description: Updated advanced settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAdvancedSettings'
+        '201':
+          description: Not sent by the API, which answers 200. Kept for backward compatibility.
           content:
             application/json:
               schema:
@@ -16886,8 +16916,14 @@ paths:
             schema:
               $ref: '#/components/schemas/TerraformAdvancedSettings'
       responses:
-        '201':
+        '200':
           description: Updated advanced settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TerraformAdvancedSettings'
+        '201':
+          description: Not sent by the API, which answers 200. Kept for backward compatibility.
           content:
             application/json:
               schema:
