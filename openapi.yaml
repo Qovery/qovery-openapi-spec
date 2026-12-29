@@ -2604,7 +2604,7 @@ paths:
       description: |
         List the node pools a service on this cluster can use, as the value of its `node_pool`: `stable` and `default`, plus `gpu` while the Karpenter feature's `qovery_node_pools.gpu_override` is set and `cronjob` while `qovery_node_pools.cronjob_override` is set. Qovery's internal pools are not listed.
         Only EKS clusters with Karpenter have pools: on any other cluster, `results` is empty.
-      operationId: listClusterNodePools
+      operationId: listClusterAvailableNodePools
       parameters:
         - $ref: '#/components/parameters/organizationId'
         - $ref: '#/components/parameters/clusterId'
