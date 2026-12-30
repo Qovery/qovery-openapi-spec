@@ -4488,24 +4488,8 @@ paths:
             type: number
             nullable: true
             default: 10
-        - in: query
-          name: fromTimestamp
-          description: |
-            Display events triggered since this timestamp.  
-            A range of date can be specified by using `from-timestamp` with `to-timestamp`
-            The format is a timestamp with nano precision
-          schema:
-            type: string
-            nullable: true
-        - in: query
-          name: toTimestamp
-          description: |
-            Display events triggered before this timestamp.  
-            A range of date can be specified by using `to-timestamp` with `from-timestamp`
-            The format is a timestamp with nano precision
-          schema:
-            type: string
-            nullable: true
+        - $ref: '#/components/parameters/organizationEventFilterFromTimestamp'
+        - $ref: '#/components/parameters/organizationEventFilterToTimestamp'
         - in: query
           name: continueToken
           description: |
@@ -4520,46 +4504,14 @@ paths:
             The format is a timestamp with nano precision
           schema:
             type: string
-        - in: query
-          name: eventType
-          schema:
-            $ref: '#/components/schemas/OrganizationEventType'
-        - in: query
-          name: targetType
-          schema:
-            $ref: '#/components/schemas/OrganizationEventTargetType'
-        - in: query
-          name: targetId
-          description: |
-            The target resource id to search.  
-            Must be specified with the corresponding `target_type`
-          schema:
-            type: string
-            format: uuid
-            nullable: true
-        - in: query
-          name: subTargetType
-          schema:
-            $ref: '#/components/schemas/OrganizationEventSubTargetType'
-        - in: query
-          name: triggeredBy
-          description: Information about the owner of the event (user name / apitoken / automatic action)
-          schema:
-            type: string
-        - in: query
-          name: origin
-          schema:
-            $ref: '#/components/schemas/OrganizationEventOrigin'
-        - in: query
-          name: serviceProjectId
-          description: The project chosen when filtering on a service type
-          schema:
-            type: string
-        - in: query
-          name: serviceEnvironmentId
-          description: The environment chosen when filtering on a service type
-          schema:
-            type: string
+        - $ref: '#/components/parameters/organizationEventFilterEventType'
+        - $ref: '#/components/parameters/organizationEventFilterTargetType'
+        - $ref: '#/components/parameters/organizationEventFilterTargetId'
+        - $ref: '#/components/parameters/organizationEventFilterSubTargetType'
+        - $ref: '#/components/parameters/organizationEventFilterTriggeredBy'
+        - $ref: '#/components/parameters/organizationEventFilterOrigin'
+        - $ref: '#/components/parameters/organizationEventFilterServiceProjectId'
+        - $ref: '#/components/parameters/organizationEventFilterServiceEnvironmentId'
       tags:
         - Organization Event
       responses:
@@ -4575,6 +4527,120 @@ paths:
           $ref: '#/components/responses/403'
         '404':
           $ref: '#/components/responses/404'
+  '/organization/{organizationId}/events/export':
+    get:
+      summary: Export the organization's audit log as a file
+      description: |
+        Download, as one CSV or JSON lines file, the organization's events that match the filters. The filters are the same as for `GET /organization/{organizationId}/events`.
+        Any other query parameter is refused with 400 `UNKNOWN_PARAMETER`, `pageSize`, `continueToken` and `stepBackToken` included.
+        No `fromTimestamp` means the start of the organization's audit log retention. The range is bounded by retention only (no 30-day window). A `fromTimestamp` up to 1 hour before the start of retention starts the export there; one further back is refused with 422 `RANGE_OUTSIDE_RETENTION`.
+        The export ends at `toTimestamp`, or 30 seconds before the request when that is earlier: events still being written are left out.
+        Requires the Owner or Admin role.
+        Every refusal comes before the first byte of the file, as a problem detail with a `code`. Each export is recorded in the audit log as an `EXPORT` event on `ORGANIZATION` with sub-target `AUDIT_LOG`; when that record cannot be written, nothing is exported.
+      operationId: exportOrganizationEvents
+      parameters:
+        - $ref: '#/components/parameters/organizationId'
+        - in: query
+          name: format
+          required: true
+          description: The file format. `csv` is a spreadsheet file with one header row; `jsonl` is JSON lines, one event per line.
+          schema:
+            type: string
+            enum:
+              - csv
+              - jsonl
+        - $ref: '#/components/parameters/organizationEventFilterFromTimestamp'
+        - $ref: '#/components/parameters/organizationEventFilterToTimestamp'
+        - $ref: '#/components/parameters/organizationEventFilterEventType'
+        - $ref: '#/components/parameters/organizationEventFilterTargetType'
+        - $ref: '#/components/parameters/organizationEventFilterTargetId'
+        - $ref: '#/components/parameters/organizationEventFilterSubTargetType'
+        - $ref: '#/components/parameters/organizationEventFilterTriggeredBy'
+        - $ref: '#/components/parameters/organizationEventFilterOrigin'
+        - $ref: '#/components/parameters/organizationEventFilterServiceProjectId'
+        - $ref: '#/components/parameters/organizationEventFilterServiceEnvironmentId'
+      tags:
+        - Organization Event
+      responses:
+        '200':
+          description: |
+            The file, its events in ascending order of `timestamp`, then `event_id`. `text/csv` is UTF-8 with a byte order mark; `application/x-ndjson` holds one JSON object per line. The Qovery documentation describes the format (version 1): see the Export section of [Audit Logs](https://www.qovery.com/docs/getting-started/security-and-compliance/audit-logs).
+            A download stopped after the first byte (the 4-minute limit, a server error) ends with a network error, never with a clean end: a file that downloaded without an error is complete.
+          headers:
+            Content-Disposition:
+              description: '`attachment`, with the file name `qovery-audit-<organization id>-<from YYYYMMDD>-<to YYYYMMDD>.<csv|jsonl>`.'
+              schema:
+                type: string
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+                example: no-store
+            X-Content-Type-Options:
+              description: Always `nosniff`.
+              schema:
+                type: string
+                example: nosniff
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+            application/x-ndjson:
+              schema:
+                type: string
+                format: binary
+        '204':
+          description: No event matches the filters in the range. No body.
+        '400':
+          description: >-
+            `UNKNOWN_PARAMETER`: the route does not take the query parameter named in `parameter`.
+            `INVALID_RANGE`: `fromTimestamp` is not before `toTimestamp`. A value that cannot be
+            read (an unknown `format`, an id that is not a UUID) gets the API's usual 400, without
+            `code`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AuditLogExportProblemResponse'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          description: >-
+            `RANGE_OUTSIDE_RETENTION`: `fromTimestamp` is more than 1 hour before the start of
+            retention; `retention_days` and `earliest_from` say where it starts.
+            `EXPORT_TOO_LARGE`: more than `limit` events match; narrow the filters, or start the
+            export at `suggested_from`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AuditLogExportProblemResponse'
+        '429':
+          description: >-
+            `EXPORT_IN_PROGRESS`: an export of this organization is already running. Try again
+            after `Retry-After`.
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/AuditLogExportRetryAfter'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AuditLogExportProblemResponse'
+        '503':
+          description: >-
+            `EXPORT_CAPACITY`: too many exports are running; try again after `Retry-After`.
+            `AUDIT_UNAVAILABLE`: the export could not be recorded in the audit log, so nothing was
+            exported; try again later.
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/AuditLogExportRetryAfter'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AuditLogExportProblemResponse'
   '/organization/{organizationId}/targets':
     get:
       summary: Get available event targets to filter events
@@ -19741,6 +19807,74 @@ components:
       schema:
         type: string
         format: uuid
+    organizationEventFilterFromTimestamp:
+      name: fromTimestamp
+      in: query
+      description: |
+        Display events triggered since this timestamp.  
+        A range of date can be specified by using `from-timestamp` with `to-timestamp`
+        The format is a timestamp with nano precision
+      schema:
+        type: string
+        nullable: true
+    organizationEventFilterToTimestamp:
+      name: toTimestamp
+      in: query
+      description: |
+        Display events triggered before this timestamp.  
+        A range of date can be specified by using `to-timestamp` with `from-timestamp`
+        The format is a timestamp with nano precision
+      schema:
+        type: string
+        nullable: true
+    organizationEventFilterEventType:
+      name: eventType
+      in: query
+      schema:
+        $ref: '#/components/schemas/OrganizationEventType'
+    organizationEventFilterTargetType:
+      name: targetType
+      in: query
+      schema:
+        $ref: '#/components/schemas/OrganizationEventTargetType'
+    organizationEventFilterTargetId:
+      name: targetId
+      in: query
+      description: |
+        The target resource id to search.  
+        Must be specified with the corresponding `target_type`
+      schema:
+        type: string
+        format: uuid
+        nullable: true
+    organizationEventFilterSubTargetType:
+      name: subTargetType
+      in: query
+      schema:
+        $ref: '#/components/schemas/OrganizationEventSubTargetType'
+    organizationEventFilterTriggeredBy:
+      name: triggeredBy
+      in: query
+      description: Information about the owner of the event (user name / apitoken / automatic action)
+      schema:
+        type: string
+    organizationEventFilterOrigin:
+      name: origin
+      in: query
+      schema:
+        $ref: '#/components/schemas/OrganizationEventOrigin'
+    organizationEventFilterServiceProjectId:
+      name: serviceProjectId
+      in: query
+      description: The project chosen when filtering on a service type
+      schema:
+        type: string
+    organizationEventFilterServiceEnvironmentId:
+      name: serviceEnvironmentId
+      in: query
+      description: The environment chosen when filtering on a service type
+      schema:
+        type: string
   schemas:
     UserSignUpResponse:
       type: object
@@ -37286,6 +37420,74 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OrganizationEventResponse'
+    AuditLogExportProblemResponse:
+      type: object
+      description: >-
+        A problem detail (RFC 9457) explaining why an audit log export is refused. Nothing was
+        exported. Every refusal the export makes itself carries `code`; the properties after `code`
+        are sent only with the codes they name.
+      required:
+        - title
+        - status
+        - detail
+      properties:
+        type:
+          type: string
+          description: A URI that identifies the problem type.
+          example: about:blank
+        title:
+          type: string
+          description: A short summary of the problem.
+          example: Unprocessable Entity
+        status:
+          type: integer
+          description: The HTTP status code.
+          example: 422
+        detail:
+          type: string
+          description: Plain text to show to the user, saying what was refused and what to do.
+        instance:
+          type: string
+          description: The path of the request.
+        code:
+          type: string
+          description: >-
+            Why the export is refused. Today `UNKNOWN_PARAMETER` and `INVALID_RANGE` (400),
+            `RANGE_OUTSIDE_RETENTION` and `EXPORT_TOO_LARGE` (422), `EXPORT_IN_PROGRESS` (429),
+            `EXPORT_CAPACITY` and `AUDIT_UNAVAILABLE` (503). New codes can appear: do not reject an
+            unknown value. Absent from the API's usual 400 for a value that cannot be read.
+          example: EXPORT_TOO_LARGE
+        parameter:
+          type: string
+          description: With `UNKNOWN_PARAMETER`, the refused query parameter.
+          example: pageSize
+        retention_days:
+          type: integer
+          description: With `RANGE_OUTSIDE_RETENTION`, how many days of events the organization keeps.
+          example: 30
+        earliest_from:
+          type: string
+          format: date-time
+          description: >-
+            With `RANGE_OUTSIDE_RETENTION`, the start of retention: the oldest point an export can
+            start from. Converted to the `fromTimestamp` format, it starts the export there.
+        limit:
+          type: integer
+          description: With `EXPORT_TOO_LARGE`, the most events one export can hold.
+          example: 100000
+        suggested_from:
+          type: string
+          format: date-time
+          description: >-
+            With `EXPORT_TOO_LARGE`, the timestamp of the oldest of the `limit` newest matching
+            events. Converted to the `fromTimestamp` format and sent with the same filters, it
+            exports about `limit` events.
+        retry_after_seconds:
+          type: integer
+          description: >-
+            With `EXPORT_IN_PROGRESS` and `EXPORT_CAPACITY`, the seconds to wait before trying
+            again, the same value as the `Retry-After` header.
+          example: 30
     OrganizationEventTargetResponseList:
       type: object
       properties:
@@ -37330,6 +37532,7 @@ components:
         - API_TOKEN
         - ARGOCD_CLUSTER_MAPPING
         - ARGOCD_CONFIGURATION
+        - AUDIT_LOG
         - BILLING_INFO
         - BILLING_USAGE_REPORT
         - BLUEPRINT_MIGRATION
@@ -45056,6 +45259,13 @@ components:
       schema:
         type: string
         example: max-age=300, private
+    AuditLogExportRetryAfter:
+      description: >-
+        Seconds to wait before trying the export again, the same value as `retry_after_seconds`.
+        Sent with `EXPORT_IN_PROGRESS` and `EXPORT_CAPACITY`.
+      schema:
+        type: integer
+        example: 30
   securitySchemes:
     bearerAuth:
       type: http
