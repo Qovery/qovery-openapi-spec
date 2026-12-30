@@ -4535,7 +4535,7 @@ paths:
         Any other query parameter is refused with 400 `UNKNOWN_PARAMETER`, `pageSize`, `continueToken` and `stepBackToken` included.
         No `fromTimestamp` means the start of the organization's audit log retention. The range is bounded by retention only (no 30-day window). A `fromTimestamp` up to 1 hour before the start of retention starts the export there; one further back is refused with 422 `RANGE_OUTSIDE_RETENTION`.
         The export ends at `toTimestamp`, or 30 seconds before the request when that is earlier: events still being written are left out.
-        Requires the Owner or Admin role.
+        Requires the Owner or Admin role. A policy api token whose policy allows the organization's `events` path by prefix also reaches this route; the role check still applies.
         Every refusal comes before the first byte of the file, as a problem detail with a `code`. Each export is recorded in the audit log as an `EXPORT` event on `ORGANIZATION` with sub-target `AUDIT_LOG`; when that record cannot be written, nothing is exported.
       operationId: exportOrganizationEvents
       parameters:
@@ -4595,9 +4595,10 @@ paths:
         '400':
           description: >-
             `UNKNOWN_PARAMETER`: the route does not take the query parameter named in `parameter`.
-            `INVALID_RANGE`: `fromTimestamp` is not before `toTimestamp`. A value that cannot be
-            read (an unknown `format`, an id that is not a UUID) gets the API's usual 400, without
-            `code`.
+            `INVALID_RANGE`: `fromTimestamp` is not before the end of the export, which is
+            `toTimestamp`, or 30 seconds before the request when `toTimestamp` is absent or later.
+            A value that cannot be read (an unknown `format`, an id that is not a UUID) gets the
+            API's usual 400, without `code`.
           content:
             application/problem+json:
               schema:
