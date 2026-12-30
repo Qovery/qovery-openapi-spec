@@ -2448,6 +2448,7 @@ paths:
       summary: Edit advanced settings
       description: |
         Edit advanced settings by returning table of advanced settings.
+        A key left out of the body takes its `default`: to change one key, use PATCH.
 
         A key of the body that names no cluster setting is ignored, and the 200 lists it in
         `warnings`. An old name of a setting is read into that setting, with no warning. The
@@ -9903,7 +9904,7 @@ paths:
   /defaultClusterAdvancedSettings:
     get:
       summary: List default cluster advanced settings
-      description: 'Default values for each setting are available in [our documentation](https://hub.qovery.com/docs/using-qovery/configuration/cluster-advanced-settings/)'
+      description: 'The class defaults, not the values a new cluster gets at creation, which can differ per kind. Default values for each setting are available in [our documentation](https://hub.qovery.com/docs/using-qovery/configuration/cluster-advanced-settings/)'
       operationId: getDefaultClusterAdvancedSettings
       tags:
         - Clusters
@@ -24470,6 +24471,10 @@ components:
               type: boolean
               readOnly: true
               description: True when the cluster's infrastructure is managed by the platform catalog, i.e. a self-managed (BYOK) cluster attached to the Qovery Operator and bound to a platform catalog profile. False otherwise.
+            new_environments_isolated_by_default:
+              type: boolean
+              readOnly: true
+              description: Whether an environment created on this cluster without `isolated` starts isolated. Computed by Qovery from the cluster's kind, its `network.isolation.new_environments_isolated` setting and whether the platform catalog manages it (`is_catalog_managed`).
             production:
               type: boolean
               description: specific flag to indicate that this cluster is a production one
@@ -28135,6 +28140,7 @@ components:
           description: |
             Whether environments created on this cluster start with `isolated: true`.
             Read only when an environment is created: changing it never changes existing environments. Clones and preview environments copy their source instead, and environments discovered by ArgoCD start with `false`.
+            The value a cluster gets at creation can differ from `default`: managed EKS, AKS, GKE and Kapsule clusters created since the default changed store `true`. Older clusters keep their value. A reset of this key is refused.
             Saving `true` answers 400 on cluster kinds that don't support isolation (supported: managed AWS EKS, Azure AKS, GCP GKE and Scaleway Kapsule).
             Turning it on (from `false` to `true`) also answers 400 while the cluster's engine doesn't apply isolation yet; saving `true` again is accepted.
             Not used on catalog-managed clusters.
@@ -33548,7 +33554,7 @@ components:
           type: boolean
           description: |
             When true, Qovery applies an ingress NetworkPolicy to the environment's namespace that blocks new connections from other environments. Its own services and Qovery's gateway and metrics still reach it.
-            When absent, the value comes from the cluster's advanced setting `network.isolation.new_environments_isolated`, read once at creation.
+            When absent, the value is the cluster's default at creation: see `Cluster.new_environments_isolated_by_default`.
             Takes effect at the first deployment.
             `true` answers 400 while the cluster's engine doesn't apply isolation yet.
             On a cluster kind that doesn't support isolation, `true` is stored and `getEnvironmentNetworkIsolationStatus` returns the reason `CLUSTER_NOT_SUPPORTED`.
