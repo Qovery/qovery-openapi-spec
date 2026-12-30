@@ -2525,8 +2525,8 @@ paths:
         * `EXPECTED_WITHOUT_CHANGE`: the key is in `expected` only.
         * `INVALID_TYPE`: the value doesn't have the key's type, or is `null` for a key that can't
           be null.
-        * `RESET_NOT_ALLOWED`: `k8s.deploy_api_gateway`, `k8s.remove_nginx` and
-          `k8s.use_api_gateway` can't be reset, only set in `changes`.
+        * `RESET_NOT_ALLOWED`: `k8s.deploy_api_gateway`, `k8s.remove_nginx`, `k8s.use_api_gateway`
+          and `network.isolation.new_environments_isolated` can't be reset, only set in `changes`.
         * `NOT_EDITABLE`: the platform catalog manages the cluster (`is_catalog_managed`), and the
           key is not one of the few left to edit there.
         * `INVALID_VALUE`: a check of the settings refused the value, or the `tls_key` of
