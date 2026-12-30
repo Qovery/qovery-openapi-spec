@@ -4486,7 +4486,10 @@ paths:
   '/organization/{organizationId}/events':
     get:
       summary: Get all events inside the organization
-      description: Get all events inside the organization
+      description: |
+        Get all events inside the organization.
+
+        Events of type `READ` and `SESSION_ENDED` are returned only when `includeAccessEvents` is true, or when `eventType` names one of them.
       operationId: getOrganizationEvents
       parameters:
         - $ref: '#/components/parameters/organizationId'
@@ -4569,6 +4572,15 @@ paths:
           description: The environment chosen when filtering on a service type
           schema:
             type: string
+        - in: query
+          name: includeAccessEvents
+          description: |
+            When false or absent, rows of type `READ` and `SESSION_ENDED` are left out, unless `eventType` names one of them.
+            When true, they are returned with the other rows.
+            Read rows may have gaps while the audit store is unavailable.
+          schema:
+            type: boolean
+            default: false
       tags:
         - Organization Event
       responses:
@@ -37701,6 +37713,7 @@ components:
           $ref: '#/components/schemas/OrganizationEventSubTargetType'
         change:
           type: string
+          description: JSON-encoded. For `event_type` `READ`, an `OrganizationEventReadChange`.
         origin:
           $ref: '#/components/schemas/OrganizationEventOrigin'
         triggered_by:
@@ -37793,6 +37806,7 @@ components:
         - BLUEPRINT_MIGRATION
         - CLOUD_PROVIDER_CREDENTIALS
         - CLUSTER_CREDENTIALS
+        - CLUSTER_LOGS
         - CLUSTER_NODE_POOL
         - CLUSTER_ROUTING_TABLE
         - CONFIG
@@ -37800,9 +37814,12 @@ components:
         - CREDIT_CODE
         - CUSTOM_DOMAIN
         - CUSTOM_ROLE
+        - DATABASE_CREDENTIALS
+        - DEPLOYMENT_LOGS
         - DEPLOYMENT_RULE
         - DEPLOYMENT_STAGE
         - DNS_PROVIDER
+        - EXTERNAL_SECRETS
         - GITHUB_APP
         - GIT_REPOSITORY
         - GIT_TOKEN
@@ -37817,6 +37834,7 @@ components:
         - POLICY_API_TOKEN
         - REMOTE_ACCESS
         - SECRET
+        - SERVICE_LOGS
         - SKILL_PRESET
         - SSO
         - TERRAFORM
@@ -37869,6 +37887,18 @@ components:
         a JSON object with `action` (`Viewed` or `Changed`), `resource` (what kind of data, in
         plain words), `method`, `route` (the route template, never a raw path), `hour` (start of
         the hour, UTC) and `via` (`staff session` or `staff-minted token`).
+
+        - `EXPORT`: a download a person asked for (kubeconfig, Terraform export, billing export),
+        one row per call.
+
+        - `READ`: data returned by a list or a get. One row per credential, target, kind of data
+        and set of returned keys in each window (15 minutes by default, on clock boundaries);
+        repeated reads inside the window add no row. Past a credential's cap, the window's further
+        reads are listed in one summary row written after the window closes. The row never holds a
+        value. Returned only when asked (`includeAccessEvents`, or `eventType=READ`).
+
+        - `SESSION_ENDED`: the end of a shell, port-forward or remote debug session, with its
+        duration and bytes. Not written yet; same opt-in as `READ`.
       enum:
         - CREATE
         - UPDATE
@@ -37936,6 +37966,8 @@ components:
         - IP_ALLOWLIST_REFUSED
         - IP_ALLOWLIST_WOULD_REFUSE
         - INVESTIGATION
+        - READ
+        - SESSION_ENDED
       example: CREATE
     OrganizationAnomalyKind:
       type: string
@@ -38474,6 +38506,176 @@ components:
         - CURL
         - SDK
         - OTHER
+    OrganizationEventReadChange:
+      type: object
+      description: >-
+        The `change` of an event of type `READ`, JSON-encoded in that field. The row records the
+        first read of the data in its window, never how many reads followed.
+      required:
+        - kind
+        - credential
+        - first_read_at
+        - window_start
+        - window_seconds
+      properties:
+        kind:
+          $ref: '#/components/schemas/OrganizationEventReadKind'
+        credential:
+          $ref: '#/components/schemas/OrganizationEventReadCredential'
+        first_read_at:
+          type: string
+          format: date-time
+          description: When the credential first read this data in the window. Later reads of the same data in the window are not recorded.
+        window_start:
+          type: string
+          format: date-time
+          description: Start of the window, on a clock boundary.
+        window_seconds:
+          type: integer
+          description: Length of the window, in seconds. 900 (15 minutes) by default.
+          example: 900
+        variables:
+          type: array
+          description: The variables the read returned. Present when `kind` is `VARIABLES`.
+          items:
+            $ref: '#/components/schemas/OrganizationEventReadVariable'
+        items:
+          type: array
+          description: The credentials or tokens the read returned. Present when `kind` is `CREDENTIALS` or `TOKENS`.
+          items:
+            $ref: '#/components/schemas/OrganizationEventReadItem'
+        count:
+          type: integer
+          description: The number of entries the read returned, including those left out of a truncated list. Present with `variables` or `items`.
+        truncated:
+          type: boolean
+          description: True when `variables` or `items` holds only the first 1,000 entries; `count` gives the full number. Present with `variables` or `items`.
+        summary:
+          $ref: '#/components/schemas/OrganizationEventReadSummary'
+    OrganizationEventReadKind:
+      type: string
+      description: >-
+        What the read returned.
+
+        - `VARIABLES`: variables, listed in `variables`.
+
+        - `CREDENTIALS`: credentials, listed in `items`.
+
+        - `TOKENS`: tokens, listed in `items`.
+
+        - `WINDOW_SUMMARY`: the targets a credential read past its cap in the window, in `summary`.
+      enum:
+        - VARIABLES
+        - CREDENTIALS
+        - TOKENS
+        - WINDOW_SUMMARY
+      example: VARIABLES
+    OrganizationEventReadCredential:
+      type: object
+      description: Who read, from the identity Qovery authenticated, never from a header. Never a token value or a client IP.
+      properties:
+        kind:
+          $ref: '#/components/schemas/OrganizationEventReadCredentialKind'
+        id:
+          type: string
+          nullable: true
+          description: The token's id for a token, the person's sign-in subject for a person. Null when Qovery holds no id for the credential.
+        name:
+          type: string
+          description: The token's or the person's name when the row was written. A later rename does not change it.
+    OrganizationEventReadCredentialKind:
+      type: string
+      description: >-
+        Kind of credential that read.
+
+        - `API_TOKEN`: an organization API token.
+
+        - `POLICY_API_TOKEN`: a policy API token.
+
+        - `USER`: a person signed in to Qovery.
+
+        - `QOVERY_STAFF`: a member of the Qovery staff.
+
+        - `UNIDENTIFIED_TOKEN`: an authenticated token of none of the kinds above.
+      enum:
+        - API_TOKEN
+        - POLICY_API_TOKEN
+        - USER
+        - QOVERY_STAFF
+        - UNIDENTIFIED_TOKEN
+      example: API_TOKEN
+    OrganizationEventReadVariable:
+      type: object
+      description: A variable the read returned. Never the value.
+      properties:
+        id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The variable's id. Null for a blueprint input, which has no id.
+        key:
+          type: string
+          description: The variable's key.
+        is_secret:
+          type: boolean
+          description: True when the variable is a secret.
+        scope:
+          $ref: '#/components/schemas/APIVariableScopeEnum'
+    OrganizationEventReadItem:
+      type: object
+      description: >-
+        A credential or token the read returned. Never a credential's secret part, a registry's
+        configuration or URL, a token's IP ranges or its creator.
+      properties:
+        kind:
+          $ref: '#/components/schemas/OrganizationEventReadItemKind'
+        id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The item's id. Null for an external secret, which Qovery holds no id for.
+        name:
+          type: string
+          description: The item's name when the row was written.
+    OrganizationEventReadItemKind:
+      type: string
+      description: Kind of credential or token the read returned.
+      enum:
+        - CLOUD_PROVIDER_CREDENTIALS
+        - GIT_TOKEN
+        - CONTAINER_REGISTRY
+        - HELM_REPOSITORY
+        - API_TOKEN
+        - POLICY_API_TOKEN
+        - DATABASE_MASTER_CREDENTIALS
+        - BLUEPRINT_DATABASE_MASTER_CREDENTIALS
+        - EXTERNAL_SECRET
+      example: GIT_TOKEN
+    OrganizationEventReadSummary:
+      type: object
+      description: >-
+        The targets a credential read past its cap in the window, by type. Present when `kind` is
+        `WINDOW_SUMMARY`. Written once the window closed, so `total` is final.
+      properties:
+        targets:
+          type: array
+          items:
+            type: object
+            properties:
+              target_type:
+                $ref: '#/components/schemas/OrganizationEventTargetType'
+              target_ids:
+                type: array
+                description: Ids of the targets of this type read past the cap.
+                items:
+                  type: string
+                  format: uuid
+              truncated:
+                type: boolean
+                description: True when `target_ids` lists only part of the targets; `total` gives the full number.
+              total:
+                type: integer
+                description: The number of targets of this type read past the cap in the window.
     SecretOverride:
       type: object
       required:
