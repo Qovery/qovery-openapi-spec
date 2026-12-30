@@ -24923,8 +24923,9 @@ components:
           type: string
           nullable: true
           description: >-
-            Name of the node the upgrade stopped at, which stays cordoned. Null unless `state` is
-            `STOPPED_AT_NODE`.
+            Name of the node the last run stopped at. It stays cordoned when the run had cordoned it;
+            when a check refused to release it, or when the add-ons didn't settle after it came back,
+            Qovery left it as it was. Null unless `state` is `STOPPED_AT_NODE`.
           example: control-plane-2
         pre_upgrade_snapshot:
           nullable: true
@@ -24958,7 +24959,7 @@ components:
         * `PAUSED`: the last run ended before the upgrade was done, because its next step didn't fit in the time the run had left. No node is in flight. Qovery continues the upgrade by itself, up to 10 times (`auto_continues`), unless `stop_reason` is `NO_PROGRESS`; it can also be resumed.
         * `SUCCEEDED`: every node is back on `target_version`, and Qovery removed what it created on the cluster.
         * `STOPPED_BEFORE_NODES`: the last run stopped before it upgraded any node, for `stop_reason`. That run changed no node; nodes that earlier runs upgraded keep their version.
-        * `STOPPED_AT_NODE`: the last run stopped at `stopped_node`, for `stop_reason`. That node stays cordoned, and no node after it was upgraded. Fix the node, then resume.
+        * `STOPPED_AT_NODE`: the last run stopped at `stopped_node`, for `stop_reason`, and no node after it was upgraded. That node stays cordoned only when the run had cordoned it (see `stopped_node`). Fix what `stop_message` names, then resume.
         * `DRIVER_LOST`: Qovery lost contact with the run before it reported its end. Some nodes may have changed. Resume to check every node and go on.
       enum:
         - RUNNING
@@ -24981,7 +24982,7 @@ components:
         * `DRAIN_TIMEOUT`: a worker couldn't be drained within 15 minutes, usually because a pod disruption budget allows no disruption.
         * `NODE_NOT_BACK`: a node didn't come back within 10 minutes of its upgrade: its heartbeat didn't move, it wasn't Ready, or, on a control plane node, etcd and kube-apiserver didn't restart.
         * `ADDONS_NOT_SETTLED`: RKE2's bundled add-ons, such as the network plugin and CoreDNS, didn't finish rolling out within 10 minutes.
-        * `PREFLIGHT_REFUSED`: the checks on the live cluster refused the upgrade before any change: distribution, node layout, Rancher, another upgrade plan or node versions. The run changed nothing.
+        * `PREFLIGHT_REFUSED`: the checks on the live cluster refused the upgrade: distribution, node layout, Rancher, another upgrade plan or node versions. Qovery runs them before any change, and again before it releases each control plane node. With `STOPPED_BEFORE_NODES` the run changed no node; with `STOPPED_AT_NODE` the nodes before `stopped_node` are already upgraded, and `stopped_node` itself wasn't released.
         * `DRIVER_LOST`: Qovery lost contact with the run before it reported its end. Some nodes may have changed.
         * `ENGINE_TOO_OLD`: the Qovery engine that ran doesn't support Kubernetes upgrades yet, and refused the upgrade. Nothing was changed on the cluster. Try again after the next engine rollout.
         * `NO_PROGRESS`: comes with `PAUSED`. The last run upgraded no node and passed no add-ons check, so Qovery no longer continues the upgrade by itself. It can be resumed; if it pauses again with no progress, check how long the etcd snapshot takes on the control plane nodes.
@@ -25059,7 +25060,7 @@ components:
         * `UPGRADING`: the node is cordoned, drained first for a worker, and its upgrade job runs.
         * `CHECKING_HEARTBEAT`: the node's upgrade job ended. Qovery checks the node is back (fresh heartbeats, Ready and, on a control plane node, etcd and kube-apiserver restarted) before it upgrades the next node.
         * `UPGRADED`: the node is back on `target_version`, and schedulable again when Qovery cordoned it.
-        * `STOPPED`: the upgrade stopped at this node, which stays cordoned.
+        * `STOPPED`: the upgrade stopped at this node. It stays cordoned when the run had cordoned it; when a check refused to release it, or when the add-ons didn't settle after it came back, Qovery left it as it was.
       enum:
         - WAITING
         - UPGRADING
