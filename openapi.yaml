@@ -5645,9 +5645,11 @@ paths:
           when it can't prove the snapshot is there. Qovery never holds the bucket's credentials.
         * It upgrades one node at a time, control plane nodes first, then workers, and stops when a
           node doesn't come back, leaving that node cordoned.
-        * A paused upgrade, whose run ran out of time, continues by itself.
+        * A paused upgrade, whose run ran out of time, continues by itself, unless it is closed (see
+          `can_resume` in `GET /cluster/{clusterId}/kubernetesUpgradeStatus`).
         * The same call resumes a stopped or paused upgrade, or one whose run Qovery lost contact with,
-          to that upgrade's own target version.
+          to that upgrade's own target version, unless it is closed (see `can_resume`): the call then
+          starts a new upgrade, to `next_version`.
         * Qovery never restores a snapshot or downgrades a node: a restore from the snapshot is done by
           hand.
         * The cluster needs at least 3 etcd members, and every control plane node must also run etcd:
@@ -26603,8 +26605,9 @@ components:
           description: >-
             A message for people, Qovery's own text: what stopped the upgrade and what to do. Never a
             pod or Job log, or an error text from RKE2. Null when `stop_reason` is null, except for an
-            upgrade finished outside Qovery and closed (see `can_resume`): the message then says why
-            Qovery closed it, and that the nodes Qovery cordoned stay cordoned until a person
+            upgrade finished outside Qovery and closed (see `can_resume`). For such an upgrade, the
+            message replaces the last run's: it says why Qovery closed the upgrade, whatever
+            `stop_reason` is, and that the nodes Qovery cordoned stay cordoned until a person
             uncordons them. Qovery lifts no cordon when it closes an upgrade.
           example: >-
             Qovery lost contact with the upgrade run. Some nodes may have changed. Resume to check every
@@ -26636,9 +26639,10 @@ components:
             `STOPPED_BEFORE_NODES` with every node still on `source_version` (`ENGINE_TOO_OLD`
             included), or it was finished outside Qovery. A `PAUSED`, `STOPPED_AT_NODE`,
             `STOPPED_BEFORE_NODES` or `DRIVER_LOST` upgrade was finished outside Qovery when the
-            cluster's latest report of its nodes (`reported_at`), received after the upgrade's last
-            run ended, shows every node on the minor version of `target_version` and at least one on
-            another release of it: a person finished it by hand, for example on another patch.
+            cluster's latest report of its nodes, received after the upgrade's last run ended
+            (`reported_at` later than `finished_at`), shows every node on the minor version of
+            `target_version` and at least one on another release of it: a person finished it by hand,
+            for example on another patch.
             Qovery judges on that report, not on the upgrade's own `nodes`. When every node runs
             exactly `target_version`, the upgrade isn't closed: a resume does the final checks and
             cleanup. Once the upgrade is closed, `reason` and `next_version` follow the normal rules
