@@ -31953,6 +31953,14 @@ components:
               type: string
               nullable: true
               description: The build pod name prefix. Only set for jobs with a git source (Docker build). Null for container-source jobs.
+            force_event:
+              allOf:
+                - $ref: '#/components/schemas/JobForceEvent'
+              nullable: true
+              description: >-
+                The event this run was forced on (a forced deploy with `forceEvent`). Null or absent
+                when the run was not forced, for runs recorded before this field existed, and when the
+                job had no schedule for the forced event, since such a run never starts.
         - description: HelmDeploymentHistoryDetails
           type: object
           properties:
