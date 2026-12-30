@@ -4536,7 +4536,7 @@ paths:
         No `fromTimestamp` means the start of the organization's audit log retention. The range is bounded by retention only (no 30-day window). A `fromTimestamp` up to 1 hour before the start of retention starts the export there; one further back is refused with 422 `RANGE_OUTSIDE_RETENTION`.
         The export ends at `toTimestamp`, or 30 seconds before the request when that is earlier: events still being written are left out.
         Requires the Owner or Admin role. A policy api token whose policy allows the organization's `events` path by prefix also reaches this route; the role check still applies.
-        Every refusal comes before the first byte of the file, as a problem detail with a `code`. Each export is recorded in the audit log as an `EXPORT` event on `ORGANIZATION` with sub-target `AUDIT_LOG`; when that record cannot be written, nothing is exported.
+        Every refusal comes before the first byte of the file. The 400 `UNKNOWN_PARAMETER` and `INVALID_RANGE`, 422, 429 and 503 answers are an `AuditLogExportProblemResponse` with a `code`; 401, 403 and 404 keep the API's usual responses. Each export is recorded in the audit log as an `EXPORT` event on `ORGANIZATION` with sub-target `AUDIT_LOG`; when that record cannot be written, nothing is exported.
       operationId: exportOrganizationEvents
       parameters:
         - $ref: '#/components/parameters/organizationId'
