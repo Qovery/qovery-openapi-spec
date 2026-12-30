@@ -903,6 +903,7 @@ paths:
         and return the settings derived from them: the frontend framework, and the folder of the
         final image that holds the static files. A setting that isn't detected has a `status` that
         says why.
+        `package.json` is read next to the Dockerfile, else in `root_path`.
         The response holds only derived settings, never file contents. Nothing is saved.
 
         A 400 means that the input is invalid, or that the host of `url` isn't the Git connection's.
@@ -34175,13 +34176,14 @@ components:
         root_path:
           type: string
           default: /
+          maxLength: 512
           description: >-
-            Folder of the application in the repository, where its `package.json` is read. The
-            default is the root of the repository.
+            The application's folder in the repository. The default is the root of the repository.
           example: /apps/web
         dockerfile_path:
           type: string
           default: Dockerfile
+          maxLength: 512
           description: Path of the Dockerfile, relative to `root_path`.
     GitRepositoryBuildSettingsResponse:
       type: object
@@ -34204,7 +34206,7 @@ components:
         Whether the repository could be analyzed.
         * `ANALYZED`: the repository was reached. The `status` of each setting says whether it was detected.
         * `ACCESS_DENIED`: the Git connection can't read the repository.
-        * `PROVIDER_UNAVAILABLE`: the Git provider couldn't be reached, or answered with an error.
+        * `PROVIDER_UNAVAILABLE`: the Git provider errored or rate-limited the request on the repository or the branch's commit.
       enum:
         - ANALYZED
         - ACCESS_DENIED
@@ -34224,7 +34226,8 @@ components:
           type: string
           description: >-
             Path of the file that `status` is about, relative to the root of the repository, with
-            no leading slash.
+            no leading slash. Absent when no file was read, except for `FILE_NOT_FOUND`: it is then
+            the last path looked up, the `package.json` in `root_path` after the fallback.
           example: apps/web/package.json
     GitRepositoryOutputDirectoryDetection:
       type: object
@@ -34244,7 +34247,8 @@ components:
           type: string
           description: >-
             Path of the file that `status` is about, relative to the root of the repository, with
-            no leading slash.
+            no leading slash. Absent when no file was read, except for `FILE_NOT_FOUND`: it is then
+            the last path looked up for the Dockerfile.
           example: apps/web/Dockerfile
     BuildSettingDetectionStatusEnum:
       type: string
