@@ -24734,8 +24734,8 @@ components:
       description: >-
         What Qovery observes on an on-premise cluster's nodes, whether it can upgrade the cluster now,
         and the cluster's latest upgrade. `last_successful_s3_snapshot` is the newest etcd snapshot
-        stored on S3, ready to use and with no error; `last_snapshot` the newest one RKE2 recorded, on
-        S3 or on a node, whatever its outcome. Each is null when there is none. `current_upgrade` is
+        stored on S3, ready to use, not empty and with no error; `last_snapshot` the newest one RKE2
+        recorded, on S3 or on a node, whatever its outcome. Each is null when there is none. `current_upgrade` is
         the cluster's latest upgrade from Qovery, whatever its state, null when Qovery never upgraded
         this cluster.
       required:
