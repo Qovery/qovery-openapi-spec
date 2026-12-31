@@ -4534,7 +4534,7 @@ paths:
         Download, as one CSV or JSON lines file, the organization's events that match the filters. The filters are the same as for `GET /organization/{organizationId}/events`.
         Any other query parameter is refused with 400 `UNKNOWN_PARAMETER`, `pageSize`, `continueToken` and `stepBackToken` included.
         No `fromTimestamp` means the start of the organization's audit log retention. The range is bounded by retention only (no 30-day window). A `fromTimestamp` up to 1 hour before the start of retention starts the export there; one further back is refused with 422 `RANGE_OUTSIDE_RETENTION`.
-        The export ends at `toTimestamp`, or 30 seconds before the request when that is earlier: events still being written are left out.
+        The export holds the events strictly before its end, which is `toTimestamp`, or 30 seconds before the request when that is earlier: events still being written are left out.
         Requires the Owner or Admin role. A policy api token whose policy allows the organization's `events` path by prefix also reaches this route; the role check still applies.
         Every refusal comes before the first byte of the file. The 400 `UNKNOWN_PARAMETER` and `INVALID_RANGE`, 422, 429 and 503 answers are an `AuditLogExportProblemResponse` with a `code`; 401, 403 and 404 keep the API's usual responses. Each export is recorded in the audit log as an `EXPORT` event on `ORGANIZATION` with sub-target `AUDIT_LOG`; when that record cannot be written, nothing is exported.
       operationId: exportOrganizationEvents
@@ -4614,7 +4614,7 @@ paths:
             `RANGE_OUTSIDE_RETENTION`: `fromTimestamp` is more than 1 hour before the start of
             retention; `retention_days` and `earliest_from` say where it starts.
             `EXPORT_TOO_LARGE`: more than `limit` events match; narrow the filters, or start the
-            export at `suggested_from`.
+            export at `suggested_from`, from where it holds at most `limit` events.
           content:
             application/problem+json:
               schema:
@@ -37480,9 +37480,10 @@ components:
           type: string
           format: date-time
           description: >-
-            With `EXPORT_TOO_LARGE`, the timestamp of the oldest of the `limit` newest matching
-            events. Converted to the `fromTimestamp` format and sent with the same filters, it
-            exports about `limit` events.
+            With `EXPORT_TOO_LARGE`, the timestamp of the first matching event past the limit (the
+            (`limit` + 1)th newest) plus 1 microsecond; an export from there, with the same filters
+            and end, holds at most `limit` events. Convert it to the `fromTimestamp` format to send
+            it.
         retry_after_seconds:
           type: integer
           description: >-
