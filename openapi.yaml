@@ -37865,6 +37865,7 @@ components:
         - PROJECT
         - WEBHOOK
         - TERRAFORM
+        - BUILD
       example: APPLICATION
       title: ''
     OrganizationEventType:
