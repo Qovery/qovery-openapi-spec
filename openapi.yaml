@@ -40660,6 +40660,9 @@ components:
           x-stoplight:
             id: pkowctfxv7q77
           type: array
+          description: >-
+            Instance requirements of the default, cronjob and stable node pools; the stable node
+            pool uses `stable_override.requirements` instead when that list is set.
           items:
             $ref: '#/components/schemas/KarpenterNodePoolRequirement'
         stable_override:
@@ -40881,6 +40884,26 @@ components:
           description: 'Time to wait before consolidating empty or underutilized nodes (e.g., 1m, 10m, 1h). Maximum: 24h'
           example: '30s'
           pattern: '^\d+(s|m|h)$'
+        requirements:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/KarpenterNodePoolRequirement'
+          description: >-
+            Instance requirements (families, sizes, architectures) of the stable node pool only.
+            AWS EKS clusters with Karpenter. When no list is set, the stable node pool uses
+            `qovery_node_pools.requirements`, the list it shares with the default and cronjob node
+            pools. On create, leaving the field out, `null` and an empty list all mean that shared
+            list. On update, leaving the field out or sending `null` keeps the saved list; an empty
+            list clears it. A response holds the field only when a list is saved. The list needs
+            every requirement key of `qovery_node_pools.requirements` and must cover every
+            architecture the shared list covers. Every Qovery pod that must run on the stable node
+            pool, and every service that lands there, must fit one of its instances after what the
+            node keeps for itself. Setting or changing the list is refused until the engine that
+            deploys the cluster applies it. The list applies at the next cluster deployment:
+            narrowing it replaces the stable nodes whose instance type is no longer listed, a few at
+            a time and outside the drift blocking window. The server enforces these rules and
+            rejects a request that breaks them.
     KarpenterGpuNodePoolOverride:
       title: KarpenterGpuNodePoolOverride
       x-stoplight:
