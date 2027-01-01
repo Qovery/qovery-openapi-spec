@@ -4840,7 +4840,8 @@ paths:
           description: >-
             Only list the requests from this IPv4 or IPv6 address. Qovery stores and returns addresses
             in canonical form (IPv6 as in RFC 5952: lowercase, zeros compressed) and normalizes this
-            filter the same way, so any valid writing of an address matches. A value that is not an
+            filter the same way, so any valid writing of an address matches. An IPv4-mapped IPv6
+            address is stored, returned and matched as its IPv4 address. A value that is not an
             IP address is refused with 400. Rows with no IP address never match.
           required: false
           schema:
@@ -4969,7 +4970,8 @@ paths:
           description: >-
             Only return this IPv4 or IPv6 address. Qovery stores and returns addresses in canonical
             form (IPv6 as in RFC 5952: lowercase, zeros compressed) and normalizes this filter the
-            same way, so any valid writing of an address matches. A value that is not an IP address
+            same way, so any valid writing of an address matches. An IPv4-mapped IPv6 address is
+            stored, returned and matched as its IPv4 address. A value that is not an IP address
             is refused with 400. Requests with no IP address never match.
           required: false
           schema:
@@ -38183,7 +38185,8 @@ components:
           nullable: true
           description: >-
             The IPv4 or IPv6 address the requests came from, in canonical form (IPv6 as in RFC 5952:
-            lowercase, zeros compressed). Null unless `ip_status` is `RESOLVED`.
+            lowercase, zeros compressed; an IPv4-mapped IPv6 address as its IPv4 address). Null
+            unless `ip_status` is `RESOLVED`.
         ip_status:
           $ref: '#/components/schemas/AccessHistoryIpStatus'
         client_family:
@@ -38288,7 +38291,8 @@ components:
           nullable: true
           description: >-
             The IPv4 or IPv6 address, in canonical form (IPv6 as in RFC 5952: lowercase, zeros
-            compressed). Null unless `ip_status` is `RESOLVED`.
+            compressed; an IPv4-mapped IPv6 address as its IPv4 address). Null unless `ip_status`
+            is `RESOLVED`.
         ip_status:
           $ref: '#/components/schemas/AccessHistoryIpStatus'
         request_count:
