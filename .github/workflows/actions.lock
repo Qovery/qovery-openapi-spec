@@ -23,7 +23,7 @@ workflows:
         - 'actions/setup-node@v6.5.0'
     '.github/workflows/update_documentation.yaml':
         - 'actions/checkout@v6.1.0'
-        - 'webfactory/ssh-agent@v0.9.0'
+        - 'webfactory/ssh-agent@v0.10.0'
 dependencies:
     'actions/checkout@v6.1.0':
         ref: 'v6.1.0'
@@ -65,8 +65,8 @@ dependencies:
         commit: 'sha1-515e8d70646f72de54d61c7f54b9447b7a1176f0'
         owner_id: 84925606
         repo_id: 332067644
-    'webfactory/ssh-agent@v0.9.0':
-        ref: 'v0.9.0'
-        commit: 'sha1-dc588b651fe13675774614f8e6a936a468676387'
+    'webfactory/ssh-agent@v0.10.0':
+        ref: 'v0.10.0'
+        commit: 'sha1-e83874834305fe9a4a2997156cb26c5de65a8555'
         owner_id: 135788
         repo_id: 208510314
