@@ -4913,6 +4913,10 @@ paths:
           $ref: '#/components/responses/403'
         '404':
           $ref: '#/components/responses/404'
+        '503':
+          description: >-
+            The access history could not be read: the read timed out, so retry over a shorter period,
+            or the access history is temporarily unavailable, so retry later
   '/organization/{organizationId}/accessHistory/ipAddresses':
     get:
       summary: List the IP addresses of the organization's access history
@@ -5042,6 +5046,10 @@ paths:
           $ref: '#/components/responses/403'
         '404':
           $ref: '#/components/responses/404'
+        '503':
+          description: >-
+            The access history could not be read: the read timed out, so retry over a shorter period,
+            or the access history is temporarily unavailable, so retry later
   '/organization/{organizationId}/accessHistory/credentials':
     get:
       summary: List the members and tokens of the organization's access history
@@ -5119,6 +5127,10 @@ paths:
           $ref: '#/components/responses/403'
         '404':
           $ref: '#/components/responses/404'
+        '503':
+          description: >-
+            The access history could not be read: the read timed out, so retry over a shorter period,
+            or the access history is temporarily unavailable, so retry later
   '/organization/{organizationId}/annotationsGroups':
     get:
       summary: List organization annotations group
