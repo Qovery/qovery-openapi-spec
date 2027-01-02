@@ -904,6 +904,10 @@ components:
           type: boolean
         kube_version_status:
           $ref: '#/components/schemas/QoveryClusterKubeVersionStatus'
+        node_summary:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ClusterNodeSummaryDto'
         node_warnings:
           type: object
           additionalProperties:
@@ -1032,6 +1036,76 @@ components:
             $ref: '#/components/schemas/NodeTaintDto'
         unschedulable:
           type: boolean
+    ClusterNodeNotReadyDto:
+      type: object
+      required:
+      - name
+      - state
+      - ready_status
+      properties:
+        name:
+          type: string
+        node_pool_name:
+          type:
+          - string
+          - 'null'
+        not_ready_since:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        ready_status:
+          $ref: '#/components/schemas/ClusterNodeReadyStatusDto'
+        state:
+          $ref: '#/components/schemas/ClusterNodeNotReadyStateDto'
+    ClusterNodeNotReadyStateDto:
+      type: string
+      enum:
+      - NOT_READY
+      - STARTING
+      - MAINTENANCE
+      - REMOVING
+    ClusterNodeReadyStatusDto:
+      type: string
+      enum:
+      - 'FALSE'
+      - UNKNOWN
+      - ABSENT
+    ClusterNodeSummaryDto:
+      type: object
+      required:
+      - ready
+      - total
+      - starting
+      - maintenance
+      - removing
+      - not_ready
+      properties:
+        maintenance:
+          type: integer
+          format: int32
+          minimum: 0
+        not_ready:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClusterNodeNotReadyDto'
+        ready:
+          type: integer
+          format: int32
+          minimum: 0
+        removing:
+          type: integer
+          format: int32
+          minimum: 0
+        starting:
+          type: integer
+          format: int32
+          minimum: 0
+        total:
+          type: integer
+          format: int32
+          minimum: 0
     ClusterQuotaWarningDto:
       type: object
       required:
@@ -1757,6 +1831,13 @@ components:
             $ref: '#/components/schemas/PodKubernetesEventDto'
         name:
           type: string
+        nodepool:
+          type:
+          - string
+          - 'null'
+          description: |-
+            Karpenter nodepool of the pod's node. Empty when the pod has no nodepool or it is unknown, null when the
+            cluster agent does not report it.
         restart_count:
           type: integer
           format: int32
